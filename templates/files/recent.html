@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Recent Files{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">Recent Files (Doubly Linked List)</h4>
+    <div class="small text-muted">Prev/Next cursor navigation over your recently opened and downloaded files.</div>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="prev"><button class="btn btn-sm btn-outline-primary" type="submit"><i class="fa-solid fa-backward me-1"></i>Previous</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="next"><button class="btn btn-sm btn-outline-primary" type="submit">Next<i class="fa-solid fa-forward ms-1"></i></button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="clear"><button class="btn btn-sm btn-outline-danger" type="submit">Clear All</button></form>
+  </div>
+</div>
+
+{% if cursor_item %}
+<div class="sv-card p-3 mb-3 border-primary">
+  <div class="small text-muted">Current Cursor Node</div>
+  <div class="d-flex justify-content-between align-items-center">
+    <a href="/files/{{ cursor_item.id }}/" class="fs-5 fw-bold text-decoration-none">{{ cursor_item.name }}</a>
+    <span class="badge bg-primary">{{ cursor_item.extension|upper }} · {{ cursor_item.size_bytes|filesizeformat }}</span>
+  </div>
+</div>
+{% endif %}
+
+<div class="sv-card p-3">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    {% for item in recent_items %}
+    <div class="sv-card p-2 d-flex align-items-center gap-2 {% if cursor_item and cursor_item.id == item.id %}border-primary bg-primary-subtle{% endif %}">
+      <a href="/files/{{ item.id }}/" class="fw-semibold small text-decoration-none">{{ item.name }}</a>
+      <form method="post" class="d-inline">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="remove">
+        <input type="hidden" name="file_id" value="{{ item.id }}">
+        <button class="btn btn-sm btn-link text-danger p-0" type="submit" title="Remove"><i class="fa-solid fa-xmark"></i></button>
+      </form>
+    </div>
+    {% if not forloop.last %}<i class="fa-solid fa-arrows-left-right text-muted"></i>{% endif %}
+    {% empty %}
+    <div class="text-muted">No recently opened or downloaded files yet. Open a file to populate the Doubly Linked List.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

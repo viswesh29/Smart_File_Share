@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Viva Mode{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">Viva Preparation Mode</h4>
+    <div class="small text-muted">Auto-checked 5-question quiz per Data Structure + model viva answers for all 19 structures.</div>
+  </div>
+  <a href="/lab/cheatsheet/" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-file-lines me-1"></i>DS Cheat-Sheet</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="sv-card p-3">
+      <h6 class="fw-bold mb-2">Choose Topic</h6>
+      <select id="vivaTopicSelect" class="form-select form-select-sm mb-3">
+        {% for s in structures %}<option value="{{ s.slug }}">{{ s.name }}</option>{% endfor %}
+      </select>
+      <div id="vivaScoreBadge" class="alert alert-info small py-2 mb-0">Answer the 5 questions to check your score.</div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="sv-card p-3 mb-3">
+      <h6 class="fw-bold mb-3" id="vivaQuizTitle">Quiz</h6>
+      <div id="vivaQuizArea"></div>
+      <button class="btn btn-sm btn-primary mt-2" id="vivaCheckBtn" type="button">Check Answers</button>
+    </div>
+
+    <div class="sv-card p-3">
+      <h6 class="fw-bold mb-3">Likely Examiner Viva Questions &amp; Model Answers</h6>
+      <div class="accordion" id="vivaAccordion"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const structures = {{ structures_json|safe }};
+  const map = {};
+  structures.forEach((s) => { map[s.slug] = s; });
+  const select = document.getElementById("vivaTopicSelect");
+  const quizArea = document.getElementById("vivaQuizArea");
+  const accArea = document.getElementById("vivaAccordion");
+  const scoreBadge = document.getElementById("vivaScoreBadge");
+
+  function renderTopic(slug) {
+    const s = map[slug];
+    document.getElementById("vivaQuizTitle").textContent = `${s.name} — 5-Question Viva Quiz`;
+    quizArea.innerHTML = "";
+    (s.quiz || []).forEach((qObj, qi) => {
+      const div = document.createElement("div");
+      div.className = "mb-3 p-2 rounded border";
+      div.innerHTML = `<div class="fw-semibold small mb-2">${qi + 1}. ${SmartVault.escapeHtml(qObj.q)}</div>` +
+        qObj.options.map((opt, oi) => `<div class="form-check small">
+          <input class="form-check-input" type="radio" name="q_${qi}" value="${oi}" id="q_${qi}_${oi}">
+          <label class="form-check-label" for="q_${qi}_${oi}">${SmartVault.escapeHtml(opt)}</label>
+        </div>`).join("");
+      quizArea.appendChild(div);
+    });
+
+    accArea.innerHTML = (s.viva_questions || []).map(([q, a], idx) => `
+      <div class="accordion-item">
+        <h2 class="accordion-header">
+          <button class="accordion-button ${idx ? "collapsed" : ""} small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#vq_${idx}">
+            ${SmartVault.escapeHtml(q)}
+          </button>
+        </h2>
+        <div id="vq_${idx}" class="accordion-collapse collapse ${idx === 0 ? "show" : ""}" data-bs-parent="#vivaAccordion">
+          <div class="accordion-body small text-secondary">${SmartVault.escapeHtml(a)}</div>
+        </div>
+      </div>
+    `).join("");
+    scoreBadge.textContent = "Answer the 5 questions to check your score.";
+    scoreBadge.className = "alert alert-info small py-2 mb-0";
+  }
+
+  document.getElementById("vivaCheckBtn").addEventListener("click", () => {
+    const s = map[select.value];
+    let correct = 0;
+    (s.quiz || []).forEach((qObj, qi) => {
+      const checked = document.querySelector(`input[name="q_${qi}"]:checked`);
+      if (checked && parseInt(checked.value, 10) === qObj.answer) correct++;
+    });
+    scoreBadge.textContent = `Score: ${correct} / ${s.quiz.length} (${Math.round((correct / s.quiz.length) * 100)}%)`;
+    scoreBadge.className = `alert ${correct >= 4 ? "alert-success" : "alert-warning"} small py-2 mb-0`;
+  });
+
+  select.addEventListener("change", () => renderTopic(select.value));
+  renderTopic(select.value);
+})();
+</script>
+{% endblock %}

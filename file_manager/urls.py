@@ -1,0 +1,33 @@
+from django.urls import path
+from file_manager import views
+
+urlpatterns = [
+    path("files/", views.file_list_view, name="file_list"),
+    path("files/folders/create/", views.folder_create_view, name="folder_create"),
+    path("files/upload/", views.file_upload_view, name="file_upload"),
+    path("files/bulk/", views.file_bulk_action_view, name="file_bulk_action"),
+    path("files/recycle-bin/", views.recycle_bin_view, name="recycle_bin"),
+    path("files/recycle-bin/<int:deleted_id>/restore/", views.recycle_restore_view, name="recycle_restore"),
+    path("files/recycle-bin/<int:deleted_id>/delete/", views.recycle_permanent_delete_view, name="recycle_permanent_delete"),
+    path("files/undo/", views.undo_view, name="file_undo"),
+    path("files/redo/", views.redo_view, name="file_redo"),
+    path("files/duplicates/", views.duplicates_view, name="duplicates"),
+    path("files/recent/", views.recent_files_view, name="recent_files"),
+    path("files/archive/", views.archive_view, name="archive"),
+    path("files/archive/<int:file_id>/action/", views.archive_action_view, name="archive_action"),
+    path("files/<int:file_id>/", views.file_detail_view, name="file_detail"),
+    path("files/<int:file_id>/download/", views.file_download_view, name="file_download"),
+    path("files/<int:file_id>/preview/", views.file_preview_view, name="file_preview"),
+    path("files/<int:file_id>/rename/", views.file_rename_view, name="file_rename"),
+    path("files/<int:file_id>/move/", views.file_move_view, name="file_move"),
+    path("files/<int:file_id>/copy/", views.file_copy_view, name="file_copy"),
+    path("files/<int:file_id>/tags/", views.file_tags_update_view, name="file_tags_update"),
+    path("files/<int:file_id>/delete/", views.file_delete_view, name="file_delete"),
+    path("files/<int:file_id>/versions/", views.file_versions_view, name="file_versions"),
+    path("files/<int:file_id>/versions/<int:version_id>/restore/", views.file_version_restore_view, name="file_version_restore"),
+    path("files/<int:file_id>/lock/", views.file_lock_action_view, name="file_lock_action"),
+    path("files/<int:file_id>/comments/", views.file_comment_create_view, name="file_comment_create"),
+    path("files/<int:file_id>/dependencies/add/", views.file_dependency_add_view, name="file_dependency_add"),
+    path("files/<int:file_id>/dependencies/<int:link_id>/remove/", views.file_dependency_remove_view, name="file_dependency_remove"),
+    path("api/search/autocomplete/", views.api_search_autocomplete, name="api_search_autocomplete"),
+]

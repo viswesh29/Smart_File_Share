@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}500 Server Error{% endblock %}
+{% block content %}
+<div class="sv-card p-5 text-center mx-auto" style="max-width: 520px;">
+  <div class="display-4 text-danger mb-2"><i class="fa-solid fa-triangle-exclamation"></i></div>
+  <h2 class="fw-bold">500 — Unexpected Error</h2>
+  <p class="text-muted">An internal error occurred. Please try again or contact an administrator.</p>
+  <a href="/" class="btn btn-primary mt-2">Return to Dashboard</a>
+</div>
+{% endblock %}
+{% block auth_content %}
+<div class="sv-card p-5 text-center mx-auto mt-5" style="max-width: 520px;">
+  <h2 class="fw-bold">500 — Unexpected Error</h2>
+  <a href="/" class="btn btn-primary mt-2">Go Home</a>
+</div>
+{% endblock %}

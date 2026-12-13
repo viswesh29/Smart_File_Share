@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Complexity Benchmark{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">Live Complexity Benchmark (N = 100 &hellip; 10,000)</h4>
+    <div class="small text-muted">Executes our real pure-Python Sorting &amp; Searching modules on the server and plots measured runtime vs input size N.</div>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-sm btn-primary" id="runBenchmarkBtn" type="button"><i class="fa-solid fa-play me-1"></i>Run Live Benchmark</button>
+    <a href="/lab/" class="btn btn-sm btn-outline-secondary">Back to Lab</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="sv-card p-3">
+      <h6 class="fw-bold mb-2">Sorting Runtime (ms): Merge Sort vs Quick Sort — O(n log n)</h6>
+      <canvas id="benchSortChart" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="sv-card p-3">
+      <h6 class="fw-bold mb-2">Searching Runtime (&micro;s): Binary Search O(log n) vs Linear Search O(n)</h6>
+      <canvas id="benchSearchChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  let sortChart = null, searchChart = null;
+  async function runBench() {
+    const btn = document.getElementById("runBenchmarkBtn");
+    btn.disabled = true;
+    btn.textContent = "Benchmarking...";
+    try {
+      const data = await SmartVault.apiFetch("/api/lab/benchmark/");
+      if (sortChart) sortChart.destroy();
+      if (searchChart) searchChart.destroy();
+
+      sortChart = new Chart(document.getElementById("benchSortChart"), {
+        type: "line",
+        data: {
+          labels: data.sizes,
+          datasets: [
+            { label: "Merge Sort (ms)", data: data.merge_ms, borderColor: "#2563eb", tension: 0.2 },
+            { label: "Quick Sort (ms)", data: data.quick_ms, borderColor: "#ea580c", tension: 0.2 }
+          ]
+        }
+      });
+      searchChart = new Chart(document.getElementById("benchSearchChart"), {
+        type: "line",
+        data: {
+          labels: data.sizes,
+          datasets: [
+            { label: "Binary Search (us)", data: data.binary_us, borderColor: "#16a34a", tension: 0.2 },
+            { label: "Linear Search (us)", data: data.linear_us, borderColor: "#dc2626", tension: 0.2 }
+          ]
+        }
+      });
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-play me-1"></i>Run Live Benchmark';
+    }
+  }
+  document.getElementById("runBenchmarkBtn").addEventListener("click", runBench);
+  runBench();
+})();
+</script>
+{% endblock %}

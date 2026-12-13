@@ -1,0 +1,311 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ ui_theme|default:'light' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}SmartVault{% endblock %} — Smart File Sharing & Access Management</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+{% if user.is_authenticated %}
+<div class="app-shell" id="appShell">
+  <!-- Sidebar -->
+  <aside class="app-sidebar" id="appSidebar">
+    <a href="/" class="sidebar-brand">
+      <div class="sidebar-brand-icon"><i class="fa-solid fa-shield-halved"></i></div>
+      <span class="brand-text">SmartVault</span>
+    </a>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section-title">Workspace</div>
+      <a href="/" class="sidebar-link {% if request.path == '/' %}active{% endif %}" data-tour="nav-dashboard">
+        <i class="fa-solid fa-gauge-high"></i><span class="sidebar-label">Dashboard</span>
+      </a>
+      <a href="/files/" class="sidebar-link {% if request.path|slice:':7' == '/files/' and 'recycle' not in request.path and 'duplicates' not in request.path and 'archive' not in request.path and 'recent' not in request.path %}active{% endif %}" data-tour="nav-files">
+        <i class="fa-solid fa-folder-open"></i><span class="sidebar-label">My Files</span>
+      </a>
+      {% if user.role != 'guest' %}
+      <a href="/files/recent/" class="sidebar-link {% if '/files/recent/' in request.path %}active{% endif %}">
+        <i class="fa-solid fa-clock-rotate-left"></i><span class="sidebar-label">Recent Files</span>
+      </a>
+      <a href="/files/duplicates/" class="sidebar-link {% if '/files/duplicates/' in request.path %}active{% endif %}">
+        <i class="fa-solid fa-clone"></i><span class="sidebar-label">Duplicates</span>
+      </a>
+      <a href="/files/recycle-bin/" class="sidebar-link {% if '/files/recycle-bin/' in request.path %}active{% endif %}">
+        <i class="fa-solid fa-trash-can"></i><span class="sidebar-label">Recycle Bin</span>
+      </a>
+      <a href="/files/archive/" class="sidebar-link {% if '/files/archive/' in request.path %}active{% endif %}">
+        <i class="fa-solid fa-box-archive"></i><span class="sidebar-label">Archive</span>
+      </a>
+      {% endif %}
+
+      <div class="sidebar-section-title">Collaboration & Access</div>
+      <a href="/sharing/" class="sidebar-link {% if request.path|slice:':9' == '/sharing/' %}active{% endif %}" data-tour="nav-sharing">
+        <i class="fa-solid fa-link"></i><span class="sidebar-label">Sharing Links</span>
+      </a>
+      {% if user.role != 'guest' %}
+      <a href="/access/requests/" class="sidebar-link {% if '/access/requests/' in request.path %}active{% endif %}" data-tour="nav-requests">
+        <i class="fa-solid fa-key"></i><span class="sidebar-label">Access Requests</span>
+      </a>
+      <a href="/access/groups/" class="sidebar-link {% if '/access/groups/' in request.path %}active{% endif %}">
+        <i class="fa-solid fa-users-gear"></i><span class="sidebar-label">Groups</span>
+      </a>
+      <a href="/graph/" class="sidebar-link {% if '/graph/' in request.path %}active{% endif %}" data-tour="nav-graph">
+        <i class="fa-solid fa-diagram-project"></i><span class="sidebar-label">Access Graph</span>
+      </a>
+      {% endif %}
+
+      <div class="sidebar-section-title">Intelligence & Insights</div>
+      <a href="/recommendations/" class="sidebar-link {% if '/recommendations/' in request.path %}active{% endif %}">
+        <i class="fa-solid fa-wand-magic-sparkles"></i><span class="sidebar-label">Recommendations</span>
+      </a>
+      <a href="/analytics/" class="sidebar-link {% if request.path == '/analytics/' %}active{% endif %}">
+        <i class="fa-solid fa-chart-line"></i><span class="sidebar-label">Analytics</span>
+      </a>
+      {% if user.is_admin_role %}
+      <a href="/security/" class="sidebar-link {% if '/security/' in request.path %}active{% endif %}">
+        <i class="fa-solid fa-shield-virus"></i><span class="sidebar-label">Security Monitor</span>
+      </a>
+      <a href="/analytics/reports/" class="sidebar-link {% if '/analytics/reports/' in request.path %}active{% endif %}">
+        <i class="fa-solid fa-file-shield"></i><span class="sidebar-label">Audit & Reports</span>
+      </a>
+      <a href="/admin-panel/users/" class="sidebar-link {% if '/admin-panel/users/' in request.path %}active{% endif %}">
+        <i class="fa-solid fa-user-shield"></i><span class="sidebar-label">User Management</span>
+      </a>
+      {% endif %}
+
+      <div class="sidebar-section-title">Data Structures</div>
+      <a href="/lab/" class="sidebar-link {% if request.path|slice:':5' == '/lab/' and 'benchmark' not in request.path and 'viva' not in request.path %}active{% endif %}" data-tour="nav-lab">
+        <i class="fa-solid fa-flask"></i><span class="sidebar-label">DS Visualizer Lab</span>
+      </a>
+      <a href="/lab/benchmark/" class="sidebar-link {% if '/lab/benchmark/' in request.path %}active{% endif %}">
+        <i class="fa-solid fa-stopwatch"></i><span class="sidebar-label">Complexity Benchmark</span>
+      </a>
+      <a href="/lab/viva/" class="sidebar-link {% if '/lab/viva/' in request.path %}active{% endif %}">
+        <i class="fa-solid fa-graduation-cap"></i><span class="sidebar-label">Viva Mode</span>
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="app-main">
+    <!-- Topbar -->
+    <header class="app-topbar">
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-sm btn-outline-secondary" id="sidebarToggleBtn" title="Toggle sidebar">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <div class="topbar-search d-none d-sm-block" data-tour="topbar-search">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
+            <input type="text" class="form-control" id="globalSearchInput" placeholder="Smart Trie search (files, tags, keywords)..." autocomplete="off">
+            <button class="btn btn-outline-secondary" type="button" id="openCmdPaletteBtn" title="Command Palette (Ctrl+K)">
+              <kbd class="small">Ctrl+K</kbd>
+            </button>
+          </div>
+          <div class="topbar-search-results" id="globalSearchResults"></div>
+        </div>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        {% if ds_inspector %}
+        <button class="ds-inspector-badge" id="dsInspectorBtn" data-tour="ds-inspector" type="button" title="Inspect underlying Data Structure">
+          <i class="fa-solid fa-gear"></i>
+          <span>Powered by: {{ ds_inspector.structure }}</span>
+        </button>
+        {% endif %}
+
+        {% if user.is_admin_role and enable_time_machine %}
+        <button class="btn btn-sm {% if time_machine_offset_minutes %}btn-warning{% else %}btn-outline-secondary{% endif %}" data-bs-toggle="modal" data-bs-target="#timeMachineModal" title="Admin Time Machine">
+          <i class="fa-solid fa-clock"></i>
+          <span class="d-none d-md-inline">{% if time_machine_offset_minutes %}+{{ time_machine_offset_minutes }}m{% else %}Clock{% endif %}</span>
+        </button>
+        {% endif %}
+
+        <button class="btn btn-sm btn-outline-primary d-none d-lg-inline-flex align-items-center gap-1" id="startDemoTourBtn" type="button" title="Interactive Guided Tour">
+          <i class="fa-solid fa-route"></i><span>Demo Tour</span>
+        </button>
+
+        <button class="btn btn-sm btn-outline-secondary" id="themeToggleBtn" type="button" title="Toggle Light/Dark theme">
+          <i class="fa-solid {% if ui_theme == 'dark' %}fa-sun{% else %}fa-moon{% endif %}" id="themeIcon"></i>
+        </button>
+
+        <button class="btn btn-sm btn-outline-secondary d-none d-md-inline-block" data-bs-toggle="modal" data-bs-target="#shortcutsModal" title="Keyboard shortcuts">
+          <i class="fa-regular fa-keyboard"></i>
+        </button>
+
+        <a href="/notifications/" class="btn btn-sm btn-outline-secondary position-relative" title="Notifications">
+          <i class="fa-solid fa-bell"></i>
+          <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger {% if not unread_notification_count %}d-none{% endif %}" id="notifBadgeCount">
+            {{ unread_notification_count }}
+          </span>
+        </a>
+
+        <div class="dropdown">
+          <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center gap-2" data-bs-toggle="dropdown">
+            <i class="fa-solid fa-circle-user"></i>
+            <span class="d-none d-md-inline">{{ user.username }}</span>
+            <span class="badge bg-primary">{{ user.get_role_label }}</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><span class="dropdown-item-text small text-muted">{{ user.email|default:user.username }}</span></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="/auth/profile/"><i class="fa-solid fa-user-pen me-2"></i>Profile & Settings</a></li>
+            <li><a class="dropdown-item" href="/auth/password/"><i class="fa-solid fa-key me-2"></i>Change Password</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <form method="post" action="/auth/logout/">
+                {% csrf_token %}
+                <button class="dropdown-item text-danger" type="submit"><i class="fa-solid fa-right-from-bracket me-2"></i>Sign Out</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-content">
+      {% if messages %}
+      <div class="mb-3">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<!-- DS Inspector Offcanvas -->
+{% if ds_inspector %}
+<div class="offcanvas offcanvas-end" tabindex="-1" id="dsInspectorOffcanvas" style="width: 440px;">
+  <div class="offcanvas-header border-bottom">
+    <h5 class="offcanvas-title"><i class="fa-solid fa-microchip me-2 text-primary"></i>DS Inspector</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body">
+    <div class="mb-3">
+      <div class="small text-muted">Active Data Structure</div>
+      <div class="fs-5 fw-bold text-primary">{{ ds_inspector.structure }}</div>
+      <div class="small text-secondary">{{ ds_inspector.feature }}</div>
+    </div>
+    <div class="sv-card p-3 mb-3">
+      <div class="small fw-semibold mb-1">Complexity</div>
+      <div class="small font-mono">Time: {{ ds_inspector.time_complexity }}</div>
+      <div class="small font-mono">Space: {{ ds_inspector.space_complexity }}</div>
+    </div>
+    <div class="sv-card p-3 mb-3">
+      <div class="small fw-semibold mb-1">Last Operation</div>
+      <div class="small mb-2">{{ ds_inspector.last_operation }}</div>
+      {% if ds_inspector.steps %}
+      <ul class="list-group list-group-flush small">
+        {% for step in ds_inspector.steps|slice:":8" %}
+        <li class="list-group-item px-0 py-1">{{ step.message|default:step }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    <div class="sv-card p-3 mb-3">
+      <div class="small fw-semibold mb-1">Live In-Memory State</div>
+      <pre class="small mb-0 p-2 rounded bg-body-secondary overflow-auto" style="max-height: 240px;">{{ ds_inspector.state_json }}</pre>
+    </div>
+    {% if ds_inspector.lab_url %}
+    <a href="{{ ds_inspector.lab_url }}" class="btn btn-primary w-100">
+      <i class="fa-solid fa-flask me-1"></i> Open in Data Structure Lab
+    </a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Command Palette -->
+<div class="cmd-backdrop" id="cmdPaletteBackdrop">
+  <div class="cmd-dialog">
+    <div class="p-3 border-bottom d-flex align-items-center gap-2">
+      <i class="fa-solid fa-terminal text-primary"></i>
+      <input type="text" class="form-control border-0 shadow-none" id="cmdPaletteInput" placeholder="Type a page, file name, or action...">
+      <kbd class="small text-muted">ESC</kbd>
+    </div>
+    <div id="cmdPaletteList" style="max-height: 360px; overflow-y: auto;"></div>
+  </div>
+</div>
+
+<!-- Keyboard Shortcuts Modal -->
+<div class="modal fade" id="shortcutsModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-regular fa-keyboard me-2"></i>Keyboard Shortcuts</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex justify-content-between py-2 border-bottom"><span>Open Command Palette</span><kbd>Ctrl + K</kbd></div>
+        <div class="d-flex justify-content-between py-2 border-bottom"><span>Focus Smart Search</span><kbd>/</kbd></div>
+        <div class="d-flex justify-content-between py-2 border-bottom"><span>Toggle Theme</span><kbd>Alt + T</kbd></div>
+        <div class="d-flex justify-content-between py-2"><span>Show Shortcuts</span><kbd>?</kbd></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if user.is_admin_role and enable_time_machine %}
+<!-- Time Machine Modal -->
+<div class="modal fade" id="timeMachineModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-solid fa-clock me-2 text-warning"></i>Time Machine (Demo Clock)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted">Advance the simulated system clock to demonstrate link expiry, lock expiry, expiry warnings, and archive suggestions immediately.</p>
+        <div class="mb-3">
+          <div class="small fw-semibold">Effective System Time</div>
+          <div class="font-mono fs-6">{{ effective_now|date:"Y-m-d H:i:s" }} UTC (Offset: +{{ time_machine_offset_minutes }} min)</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-sm btn-outline-primary tm-advance-btn" data-minutes="35">+35 Minutes (Lock Expiry)</button>
+          <button class="btn btn-sm btn-outline-primary tm-advance-btn" data-minutes="1440">+24 Hours (Link Expiry)</button>
+          <button class="btn btn-sm btn-outline-primary tm-advance-btn" data-minutes="43200">+30 Days (Archive Suggestions)</button>
+          <button class="btn btn-sm btn-outline-danger tm-reset-btn">Reset to Real Time</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% else %}
+<main class="container py-4">
+  {% if messages %}
+  <div class="mb-3">
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% block auth_content %}{% endblock %}
+</main>
+{% endif %}
+
+<!-- Toast Container -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer" style="z-index: 1100;"></div>
+
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'vendor/cytoscape/cytoscape.min.js' %}"></script>
+<script src="{% static 'js/app.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

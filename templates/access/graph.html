@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Access Relationship Graph{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">User-Group-File Relationship Graph (Graph + BFS + DFS)</h4>
+    <div class="small text-muted">Click any node to inspect details, run BFS/DFS animations, find shortest sharing paths, or check file reachability.</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="?scope=mine" class="btn btn-sm {% if scope == 'mine' %}btn-primary{% else %}btn-outline-secondary{% endif %}">My Graph</a>
+    {% if user.is_admin_role %}
+    <a href="?scope=all" class="btn btn-sm {% if scope == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Full System Graph</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="sv-card p-3">
+      <div id="accessCyCanvas" style="height: 460px; border: 1px solid var(--border-color); border-radius: 8px;"></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="sv-card p-3 mb-3">
+      <h6 class="fw-bold mb-2">Graph Algorithms</h6>
+      <div class="mb-2">
+        <label class="form-label small fw-semibold">Selected / Start Node</label>
+        <input type="text" id="graphStartNode" class="form-control form-control-sm" placeholder="Click a node or choose below...">
+      </div>
+      <div class="d-flex gap-2 mb-3">
+        <button class="btn btn-sm btn-primary flex-fill" id="runBfsBtn" type="button">Run BFS</button>
+        <button class="btn btn-sm btn-outline-primary flex-fill" id="runDfsBtn" type="button">Run DFS</button>
+      </div>
+      <div class="mb-2">
+        <label class="form-label small fw-semibold">Who Can Reach This File? (Reverse BFS)</label>
+        <div class="input-group input-group-sm">
+          <select id="reachFileSelect" class="form-select">
+            {% for f in files %}<option value="file:{{ f.id }}">{{ f.original_name }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-outline-success" id="whoCanReachBtn" type="button">Check</button>
+        </div>
+      </div>
+      <div class="mb-2">
+        <label class="form-label small fw-semibold">Shortest Sharing Path (User &rarr; File)</label>
+        <div class="row g-1">
+          <div class="col-5">
+            <select id="spUserSelect" class="form-select form-select-sm">
+              {% for u in users %}<option value="user:{{ u.id }}">{{ u.username }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-5">
+            <select id="spFileSelect" class="form-select form-select-sm">
+              {% for f in files %}<option value="file:{{ f.id }}">{{ f.original_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-2"><button class="btn btn-sm btn-outline-info w-100" id="shortestPathBtn" type="button">Go</button></div>
+        </div>
+      </div>
+      <div class="small text-muted">Connected Components: <strong>{{ components_count }}</strong></div>
+    </div>
+
+    <div class="sv-card p-3">
+      <h6 class="fw-bold mb-2">Traversal Output</h6>
+      <div id="graphOutputPanel" class="small">Select a node and run BFS, DFS, or Shortest Path.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const gData = {{ graph_json|safe }};
+  const scope = "{{ scope }}";
+  const cyEl = document.getElementById("accessCyCanvas");
+  const startInput = document.getElementById("graphStartNode");
+  const outEl = document.getElementById("graphOutputPanel");
+  if (!cyEl || typeof cytoscape === "undefined") return;
+
+  const colorMap = { user: "#2563eb", group: "#9333ea", file: "#16a34a", folder: "#d97706" };
+  const elements = [];
+  (gData.nodes || []).forEach((n) => {
+    elements.push({ data: { id: n.id, label: n.label, kind: n.kind || "file", color: colorMap[n.kind] || "#475569" } });
+  });
+  (gData.edges || []).forEach((e, idx) => {
+    elements.push({ data: { id: "e" + idx, source: e.source, target: e.target, label: e.label } });
+  });
+
+  const cy = cytoscape({
+    container: cyEl,
+    elements,
+    style: [
+      { selector: "node", style: { "background-color": "data(color)", "label": "data(label)", "font-size": "10px", "color": "#475569", "text-valign": "bottom", "text-margin-y": 4 } },
+      { selector: "node.visited", style: { "background-color": "#eab308", "border-width": 3, "border-color": "#0f172a" } },
+      { selector: "edge", style: { "width": 1.8, "line-color": "#94a3b8", "target-arrow-color": "#94a3b8", "target-arrow-shape": "triangle", "curve-style": "bezier", "label": "data(label)", "font-size": "8px" } }
+    ],
+    layout: { name: "cose", animate: false, padding: 20 }
+  });
+
+  cy.on("tap", "node", (evt) => {
+    const d = evt.target.data();
+    startInput.value = d.id;
+    outEl.innerHTML = `<strong>Node:</strong> ${SmartVault.escapeHtml(d.label)} <span class="badge bg-secondary">${SmartVault.escapeHtml(d.kind)}</span><div class="text-muted mt-1">ID: ${SmartVault.escapeHtml(d.id)}</div>`;
+  });
+
+  function animateOrder(order, prefix) {
+    cy.nodes().removeClass("visited");
+    if (!order || !order.length) {
+      outEl.textContent = `${prefix}: No reachable nodes.`;
+      return;
+    }
+    outEl.innerHTML = `<strong>${SmartVault.escapeHtml(prefix)}:</strong> ${order.map(SmartVault.escapeHtml).join(" &rarr; ")}`;
+    order.forEach((nid, idx) => {
+      setTimeout(() => {
+        cy.getElementById(nid).addClass("visited");
+      }, idx * 350);
+    });
+  }
+
+  document.getElementById("runBfsBtn").addEventListener("click", async () => {
+    const start = startInput.value.trim() || (gData.nodes[0] && gData.nodes[0].id);
+    if (!start) return;
+    const data = await SmartVault.apiFetch(`/api/graph/analyze/?mode=bfs&start=${encodeURIComponent(start)}&scope=${encodeURIComponent(scope)}`);
+    animateOrder(data.order, "BFS Order");
+  });
+
+  document.getElementById("runDfsBtn").addEventListener("click", async () => {
+    const start = startInput.value.trim() || (gData.nodes[0] && gData.nodes[0].id);
+    if (!start) return;
+    const data = await SmartVault.apiFetch(`/api/graph/analyze/?mode=dfs&start=${encodeURIComponent(start)}&scope=${encodeURIComponent(scope)}`);
+    animateOrder(data.order, "DFS Order");
+  });
+
+  document.getElementById("whoCanReachBtn").addEventListener("click", async () => {
+    const fid = document.getElementById("reachFileSelect").value;
+    const data = await SmartVault.apiFetch(`/api/graph/analyze/?mode=who_can_reach&start=${encodeURIComponent(fid)}&scope=${encodeURIComponent(scope)}`);
+    animateOrder(data.order, `Users reaching file: ${(data.users || []).join(", ")}`);
+  });
+
+  document.getElementById("shortestPathBtn").addEventListener("click", async () => {
+    const u = document.getElementById("spUserSelect").value;
+    const f = document.getElementById("spFileSelect").value;
+    const data = await SmartVault.apiFetch(`/api/graph/analyze/?mode=shortest&start=${encodeURIComponent(u)}&target=${encodeURIComponent(f)}&scope=${encodeURIComponent(scope)}`);
+    animateOrder(data.path, data.path && data.path.length ? "Shortest Path" : "No direct sharing path");
+  });
+})();
+</script>
+{% endblock %}

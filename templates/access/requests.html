@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Access Requests{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">Priority-Based Access Requests (Min-Heap Priority Queue)</h4>
+    <div class="small text-muted">Ordered by Priority (Critical=1 &rarr; High=2 &rarr; Medium=3 &rarr; Low=4) with FIFO tie-breaking.</div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- Submit Request -->
+  <div class="col-lg-5">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Request File Access</h6>
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Target File</label>
+          <select name="file_id" class="form-select form-select-sm" required>
+            {% for f in requestable_files %}
+            <option value="{{ f.id }}">{{ f.original_name }} (Owner: {{ f.owner.username }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Permission</label>
+            <select name="requested_permission" class="form-select form-select-sm">
+              {% for code, lbl in permission_choices %}
+              <option value="{{ code }}">{{ lbl }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Priority</label>
+            <select name="priority" class="form-select form-select-sm">
+              {% for p_val, p_lbl in priority_choices %}
+              <option value="{{ p_val }}" {% if p_val == 3 %}selected{% endif %}>{{ p_lbl }} ({{ p_val }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Justification</label>
+          <textarea name="justification" class="form-control form-control-sm" rows="3" placeholder="Explain why you need access..." required></textarea>
+        </div>
+        <button class="btn btn-primary btn-sm w-100" type="submit">Enqueue Access Request</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Next Request to Process + Live Heap Tree -->
+  <div class="col-lg-7">
+    {% if next_request %}
+    <div class="sv-card p-3 mb-3 border-primary">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="badge bg-primary">NEXT REQUEST TO PROCESS (HEAP ROOT)</span>
+        <span class="badge {% if next_request.priority == 1 %}bg-danger{% elif next_request.priority == 2 %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
+          {{ next_request.priority_label }}
+        </span>
+      </div>
+      <div class="fw-bold">{{ next_request.requester.username }} requests <code>{{ next_request.requested_permission }}</code> on <em>{{ next_request.file.original_name }}</em></div>
+      <div class="small text-muted my-1">{{ next_request.justification }}</div>
+      <form method="post" action="/access/requests/{{ next_request.id }}/decide/" class="row g-2 mt-2 align-items-center">
+        {% csrf_token %}
+        <div class="col-md-5"><input type="text" name="review_comment" class="form-control form-control-sm" placeholder="Decision comment..."></div>
+        <div class="col-md-3"><input type="number" name="expires_hours" class="form-control form-control-sm" placeholder="Temp hours (opt)" min="1"></div>
+        <div class="col-md-2"><button name="decision" value="approve" class="btn btn-sm btn-success w-100" type="submit">Approve</button></div>
+        <div class="col-md-2"><button name="decision" value="reject" class="btn btn-sm btn-danger w-100" type="submit">Reject</button></div>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="sv-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0">Live Priority Queue Visualization (Heap Tree + Sorted Order)</h6>
+        <a href="/lab/priority-queue/" class="btn btn-sm btn-outline-primary">Open in Lab</a>
+      </div>
+      <div id="pqHeapTree" class="lab-canvas mb-2" style="min-height: 180px;"></div>
+      <div class="small fw-semibold mb-1">Sorted Dequeue Order:</div>
+      <div id="pqSortedChips" class="d-flex flex-wrap gap-1"></div>
+    </div>
+  </div>
+</div>
+
+{% if approvable_pending %}
+<div class="sv-card p-3 mb-4">
+  <h6 class="fw-bold mb-2">Pending Approval Queue ({{ approvable_pending|length }})</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Priority</th><th>Requester</th><th>File</th><th>Perm</th><th>Justification</th><th>Review</th></tr></thead>
+      <tbody>
+        {% for req in approvable_pending %}
+        <tr>
+          <td><span class="badge {% if req.priority == 1 %}bg-danger{% elif req.priority == 2 %}bg-warning text-dark{% elif req.priority == 3 %}bg-info text-dark{% else %}bg-secondary{% endif %}">{{ req.priority_label }}</span></td>
+          <td class="small">{{ req.requester.username }}</td>
+          <td class="small fw-semibold">{{ req.file.original_name }}</td>
+          <td class="small"><code>{{ req.requested_permission }}</code></td>
+          <td class="small text-muted">{{ req.justification|truncatechars:60 }}</td>
+          <td>
+            <form method="post" action="/access/requests/{{ req.id }}/decide/" class="d-flex gap-1">
+              {% csrf_token %}
+              <input type="text" name="review_comment" class="form-control form-control-sm" placeholder="Note" style="width: 110px;">
+              <button name="decision" value="approve" class="btn btn-sm btn-success" type="submit">Approve</button>
+              <button name="decision" value="reject" class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="sv-card p-3">
+  <h6 class="fw-bold mb-2">Request History</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>ID</th><th>Priority</th><th>Requester</th><th>File</th><th>Perm</th><th>Status</th><th>Reviewed By</th><th>Comment</th></tr></thead>
+      <tbody>
+        {% for req in history_requests %}
+        <tr>
+          <td class="small">#{{ req.id }}</td>
+          <td class="small">{{ req.priority_label }}</td>
+          <td class="small">{{ req.requester.username }}</td>
+          <td class="small">{{ req.file.original_name }}</td>
+          <td class="small"><code>{{ req.requested_permission }}</code></td>
+          <td><span class="badge {% if req.status == 'approved' %}bg-success{% elif req.status == 'rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ req.get_status_display }}</span></td>
+          <td class="small">{{ req.reviewed_by.username|default:"-" }}</td>
+          <td class="small text-muted">{{ req.review_comment|default:"-" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted p-3">No request history yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const snap = {{ pq_snapshot_json|safe }};
+  const treeEl = document.getElementById("pqHeapTree");
+  const chipsEl = document.getElementById("pqSortedChips");
+  if (!treeEl || !chipsEl) return;
+
+  const heapArr = snap.heap_array || [];
+  if (!heapArr.length) {
+    treeEl.innerHTML = '<div class="text-muted small text-center py-4">Priority Queue is currently empty.</div>';
+  } else {
+    // Render binary heap level by level
+    let idx = 0;
+    let level = 0;
+    let html = "";
+    while (idx < heapArr.length) {
+      const count = Math.pow(2, level);
+      html += '<div class="d-flex justify-content-center gap-2 mb-2 flex-wrap">';
+      for (let i = 0; i < count && idx < heapArr.length; i++, idx++) {
+        const node = heapArr[idx];
+        const cls = node.priority === 1 ? "border-danger" : (node.priority === 2 ? "border-warning" : "border-primary");
+        html += `<div class="sv-card px-2 py-1 text-center small ${cls}" style="min-width: 110px;">
+          <div class="fw-bold">P${SmartVault.escapeHtml(node.priority)}</div>
+          <div class="text-truncate" style="max-width: 130px;">${SmartVault.escapeHtml(node.label || node.item)}</div>
+        </div>`;
+      }
+      html += "</div>";
+      level++;
+    }
+    treeEl.innerHTML = html;
+  }
+
+  (snap.ordered || []).forEach((item, i) => {
+    const span = document.createElement("span");
+    span.className = "badge bg-body-secondary text-body";
+    span.textContent = `${i + 1}. P${item.priority}: ${item.label || item.item}`;
+    chipsEl.appendChild(span);
+  });
+})();
+</script>
+{% endblock %}

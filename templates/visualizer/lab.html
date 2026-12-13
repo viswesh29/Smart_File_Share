@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}DS Lab — {{ meta.name }}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <!-- Left Lab Menu -->
+  <div class="col-lg-3">
+    <div class="sv-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-flask me-2 text-primary"></i>DS Lab (19)</h6>
+        <a href="/lab/cheatsheet/" class="small text-decoration-none">Cheat-Sheet</a>
+      </div>
+      <div class="list-group list-group-flush small mb-3" style="max-height: 540px; overflow-y: auto;">
+        {% for s in structures %}
+        <a href="/lab/{{ s.slug }}/" class="list-group-item list-group-item-action py-1 px-2 {% if s.slug == meta.slug %}active{% endif %}">
+          <div class="d-flex justify-content-between align-items-center">
+            <span>{{ s.name }}</span>
+            <span class="badge {% if s.slug == meta.slug %}bg-light text-primary{% else %}bg-body-secondary text-body{% endif %}" style="font-size: 0.65rem;">{{ s.category }}</span>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      <div class="d-grid gap-2">
+        <a href="/lab/benchmark/" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-stopwatch me-1"></i>Complexity Benchmark</a>
+        <a href="/lab/viva/" class="btn btn-sm btn-outline-success"><i class="fa-solid fa-graduation-cap me-1"></i>Viva Quiz Mode</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visualizer Workspace -->
+  <div class="col-lg-9">
+    <!-- Header -->
+    <div class="sv-card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div>
+          <h4 class="fw-bold mb-1">{{ meta.name }}</h4>
+          <p class="small text-muted mb-1">{{ meta.definition }}</p>
+          <div class="small">
+            <strong>Used in this project:</strong>
+            <a href="{{ meta.feature_url }}" class="fw-semibold text-decoration-none">{{ meta.used_in }} <i class="fa-solid fa-arrow-up-right-from-square ms-1" style="font-size: 0.7rem;"></i></a>
+          </div>
+        </div>
+        <button class="btn btn-sm btn-warning fw-semibold" id="labLoadRealBtn" type="button">
+          <i class="fa-solid fa-database me-1"></i>Load Real App Data
+        </button>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="sv-card p-3 mb-3">
+      <div class="row g-2 align-items-center" id="labControlsRow">
+        {% if meta.slug == 'hashmap' or meta.slug == 'graph' or meta.slug == 'bfs' or meta.slug == 'dfs' %}
+        <div class="col-md-3"><input type="text" id="labKeyInput" class="form-control form-control-sm" placeholder="{% if meta.slug == 'hashmap' %}Key (e.g. pdf){% else %}Source / Start Node{% endif %}"></div>
+        {% endif %}
+        <div class="col-md-3">
+          <input type="text" id="labValInput" class="form-control form-control-sm" placeholder="{% if 'sort' in meta.slug %}Comma values (e.g. 40,10,70,25){% elif 'search' in meta.slug %}Target number{% elif meta.slug == 'min-heap' %}Value or a,b,c for build{% else %}Value / Node / Word{% endif %}">
+        </div>
+        {% if meta.slug == 'array' %}
+        <div class="col-md-2"><input type="number" id="labIndexInput" class="form-control form-control-sm" placeholder="Index" min="0"></div>
+        {% endif %}
+        {% if meta.slug == 'priority-queue' %}
+        <div class="col-md-2">
+          <select id="labPrioSelect" class="form-select form-select-sm">
+            <option value="1">1 - Critical</option>
+            <option value="2">2 - High</option>
+            <option value="3" selected>3 - Medium</option>
+            <option value="4">4 - Low</option>
+          </select>
+        </div>
+        {% endif %}
+        <div class="col d-flex flex-wrap gap-1" id="labOpButtons"></div>
+      </div>
+    </div>
+
+    <!-- Animated Canvas + Playback -->
+    <div class="sv-card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+        <span class="small fw-bold"><i class="fa-solid fa-play-circle me-1 text-primary"></i>Interactive Visualization Canvas</span>
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-sm btn-outline-secondary" id="playBackBtn" title="Step Back"><i class="fa-solid fa-backward-step"></i></button>
+          <button class="btn btn-sm btn-primary" id="playToggleBtn" title="Play/Pause"><i class="fa-solid fa-play"></i></button>
+          <button class="btn btn-sm btn-outline-secondary" id="playNextBtn" title="Step Forward"><i class="fa-solid fa-forward-step"></i></button>
+          <label class="small text-muted ms-2">Speed</label>
+          <input type="range" id="playSpeedRange" min="150" max="1200" step="50" value="500" style="width: 90px;">
+        </div>
+      </div>
+      <div class="lab-canvas" id="labCanvas"></div>
+      <div class="mt-2 p-2 rounded bg-body-secondary small" id="labStepExplanation">
+        Ready. Trigger an operation above or click <strong>Load Real App Data</strong>.
+      </div>
+    </div>
+
+    <!-- Bottom Panels: State, History, Complexity -->
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="sv-card p-3 h-100">
+          <h6 class="fw-bold mb-2">Current State</h6>
+          <pre class="small mb-0 p-2 rounded bg-body-secondary overflow-auto" id="labStateJson" style="max-height: 220px;"></pre>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="sv-card p-3 h-100">
+          <h6 class="fw-bold mb-2">Operation History Log</h6>
+          <ul class="list-group list-group-flush small overflow-auto" id="labHistoryLog" style="max-height: 220px;"></ul>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="sv-card p-3 h-100">
+          <h6 class="fw-bold mb-2">Complexity Summary</h6>
+          <table class="table table-sm small mb-0">
+            <tr><th>Best</th><td class="font-mono">{{ meta.time_best }}</td></tr>
+            <tr><th>Average</th><td class="font-mono">{{ meta.time_avg }}</td></tr>
+            <tr><th>Worst</th><td class="font-mono">{{ meta.time_worst }}</td></tr>
+            <tr><th>Space</th><td class="font-mono">{{ meta.space }}</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  window.__LAB_META__ = {{ meta_json|safe }};
+  window.__LAB_INITIAL__ = {{ initial_snapshot_json|safe }};
+</script>
+<script src="{% static 'js/lab.js' %}"></script>
+{% endblock %}

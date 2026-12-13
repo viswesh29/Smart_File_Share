@@ -1,0 +1,333 @@
+{% extends "base.html" %}
+{% block title %}My Files{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">File Manager</h4>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="/files/">Root</a></li>
+        {% for crumb in breadcrumbs %}
+        <li class="breadcrumb-item {% if forloop.last %}active{% endif %}">
+          {% if forloop.last %}{{ crumb.name }}{% else %}<a href="/files/?folder={{ crumb.id }}">{{ crumb.name }}</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </nav>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <span class="badge bg-info-subtle text-info-emphasis align-self-center py-2 px-3">
+      <i class="fa-solid fa-arrow-down-a-z me-1"></i>
+      Sorted with {{ sort_stats.algorithm }} in {{ sort_stats.comparisons }} comparisons
+      {% if search_stats %} | {{ search_stats.algorithm }}: {{ search_stats.comparisons }} cmp{% endif %}
+    </span>
+    <a href="?view=list&sort={{ sort_by }}&order={{ order }}&algo={{ algo }}{% if current_folder %}&folder={{ current_folder.id }}{% endif %}" class="btn btn-sm {% if view_mode != 'grid' %}btn-primary{% else %}btn-outline-secondary{% endif %}"><i class="fa-solid fa-list"></i></a>
+    <a href="?view=grid&sort={{ sort_by }}&order={{ order }}&algo={{ algo }}{% if current_folder %}&folder={{ current_folder.id }}{% endif %}" class="btn btn-sm {% if view_mode == 'grid' %}btn-primary{% else %}btn-outline-secondary{% endif %}"><i class="fa-solid fa-grip"></i></a>
+  </div>
+</div>
+
+{% if can_upload %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">
+    <div class="sv-card p-3">
+      <form id="uploadForm" method="post" action="/files/upload/" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% if current_folder %}<input type="hidden" name="folder_id" value="{{ current_folder.id }}">{% endif %}
+        <div class="upload-dropzone" id="uploadDropzone">
+          <i class="fa-solid fa-cloud-arrow-up fs-2 text-primary mb-2"></i>
+          <div class="fw-semibold">Drag &amp; drop files here, or click to browse</div>
+          <div class="small text-muted">Allowed: PDF, DOCX, XLSX, PPTX, TXT, CSV, JPG, PNG, ZIP (max {{ max_upload_size_mb }} MB)</div>
+          <input type="file" name="files" id="uploadFileInput" multiple class="d-none">
+        </div>
+        <div class="row g-2 mt-2 align-items-center">
+          <div class="col-md-4">
+            <select name="category_id" class="form-select form-select-sm">
+              <option value="">Auto-suggest category (HashMap)</option>
+              {% for cat in categories %}
+              <option value="{{ cat.id }}">{{ cat.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <input type="text" name="tags" class="form-control form-control-sm" placeholder="Tags (comma separated, optional)">
+          </div>
+          <div class="col-md-2">
+            <div class="form-check small">
+              <input class="form-check-input" type="checkbox" name="link_existing" value="1" id="dedupCheck" checked>
+              <label class="form-check-label" for="dedupCheck">Dedup blob</label>
+            </div>
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-sm btn-primary w-100">Upload</button>
+          </div>
+        </div>
+        <div class="progress mt-2 d-none" id="uploadProgressWrap" style="height: 8px;">
+          <div class="progress-bar progress-bar-striped progress-bar-animated" id="uploadProgressBar" style="width: 0%"></div>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-2">Create Folder</h6>
+      <form method="post" action="/files/folders/create/" class="d-flex gap-2 mb-3">
+        {% csrf_token %}
+        {% if current_folder %}<input type="hidden" name="parent_id" value="{{ current_folder.id }}">{% endif %}
+        <input type="text" name="name" class="form-control form-control-sm" placeholder="Folder name..." required>
+        <button class="btn btn-sm btn-outline-primary" type="submit">Create</button>
+      </form>
+      <div class="small fw-semibold mb-1">Recent Searches</div>
+      <div class="d-flex flex-wrap gap-1">
+        {% for s in recent_searches %}
+        <a href="/files/?q={{ s.query|urlencode }}" class="badge bg-secondary-subtle text-secondary-emphasis text-decoration-none">{{ s.query }}</a>
+        {% empty %}
+        <span class="small text-muted">No recent searches.</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Filter / Sort / Search Toolbar -->
+<div class="sv-card p-3 mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    {% if current_folder %}<input type="hidden" name="folder" value="{{ current_folder.id }}">{% endif %}
+    <input type="hidden" name="view" value="{{ view_mode }}">
+    <div class="col-md-3">
+      <label class="form-label small mb-1">Search</label>
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Name, tag, keyword...">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Search Algo</label>
+      <select name="search_mode" class="form-select form-select-sm">
+        <option value="linear" {% if request.GET.search_mode != 'binary' %}selected{% endif %}>Linear Scan</option>
+        <option value="binary" {% if request.GET.search_mode == 'binary' %}selected{% endif %}>Binary Search (Exact)</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Category</label>
+      <select name="category" class="form-select form-select-sm">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+        <option value="{{ cat.slug }}" {% if request.GET.category == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Sort By</label>
+      <select name="sort" class="form-select form-select-sm">
+        <option value="updated_at" {% if sort_by == 'updated_at' %}selected{% endif %}>Modified Date</option>
+        <option value="name" {% if sort_by == 'name' %}selected{% endif %}>Name</option>
+        <option value="size" {% if sort_by == 'size' %}selected{% endif %}>Size</option>
+        <option value="created_at" {% if sort_by == 'created_at' %}selected{% endif %}>Upload Date</option>
+        <option value="downloads" {% if sort_by == 'downloads' %}selected{% endif %}>Downloads</option>
+      </select>
+    </div>
+    <div class="col-md-1">
+      <label class="form-label small mb-1">Order</label>
+      <select name="order" class="form-select form-select-sm">
+        <option value="desc" {% if order == 'desc' %}selected{% endif %}>Desc</option>
+        <option value="asc" {% if order == 'asc' %}selected{% endif %}>Asc</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Sort Algorithm</label>
+      <div class="d-flex gap-1">
+        <select name="algo" class="form-select form-select-sm">
+          <option value="merge" {% if algo == 'merge' %}selected{% endif %}>Merge Sort</option>
+          <option value="quick" {% if algo == 'quick' %}selected{% endif %}>Quick Sort</option>
+        </select>
+        <button class="btn btn-sm btn-primary" type="submit">Go</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Folders -->
+{% if folders %}
+<div class="row g-2 mb-3">
+  {% for fld in folders %}
+  <div class="col-6 col-md-3 col-lg-2">
+    <a href="/files/?folder={{ fld.id }}" class="sv-card p-2 d-flex align-items-center gap-2 text-decoration-none text-reset">
+      <i class="fa-solid fa-folder text-warning fs-5"></i>
+      <span class="small fw-semibold text-truncate">{{ fld.name }}</span>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Files + Bulk Actions -->
+<form method="post" action="/files/bulk/">
+  {% csrf_token %}
+  <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+    <select name="bulk_action" class="form-select form-select-sm" style="width: 150px;">
+      <option value="">Bulk action...</option>
+      <option value="delete">Move to Recycle Bin</option>
+      <option value="move">Move to Folder</option>
+      <option value="tag">Add Tag</option>
+      <option value="share">Create 24h View Link</option>
+    </select>
+    <select name="target_folder_id" class="form-select form-select-sm" style="width: 170px;">
+      <option value="">Root Folder</option>
+      {% for fld in all_folders %}
+      <option value="{{ fld.id }}">{{ fld.name }}</option>
+      {% endfor %}
+    </select>
+    <input type="text" name="bulk_tag" class="form-control form-control-sm" style="width: 140px;" placeholder="Tag if adding...">
+    <button type="submit" class="btn btn-sm btn-outline-primary">Apply</button>
+  </div>
+
+  {% if view_mode == 'grid' %}
+  <div class="file-grid">
+    {% for f in files %}
+    <div class="file-grid-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <input class="form-check-input" type="checkbox" name="file_ids" value="{{ f.id }}">
+        <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ f.extension|upper }}</span>
+      </div>
+      <a href="/files/{{ f.id }}/" class="fw-semibold text-decoration-none text-truncate" title="{{ f.original_name }}">
+        <i class="fa-solid {{ f.category.icon|default:'fa-file' }} me-1 text-primary"></i>{{ f.original_name }}
+      </a>
+      <div class="small text-muted">{{ f.size_bytes|filesizeformat }} · v{{ f.current_version_number }}</div>
+      <div class="d-flex gap-1 mt-auto">
+        <a href="/files/{{ f.id }}/preview/" class="btn btn-sm btn-outline-secondary flex-fill">Preview</a>
+        <a href="/files/{{ f.id }}/download/" class="btn btn-sm btn-outline-primary flex-fill">Download</a>
+      </div>
+    </div>
+    {% empty %}
+    <div class="sv-card p-4 text-center text-muted">No matching files found.</div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="sv-card p-0 overflow-hidden">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th style="width: 36px;"><input type="checkbox" class="form-check-input" id="selectAllFiles"></th>
+            <th>Name</th>
+            <th>Category</th>
+            <th>Size</th>
+            <th>Owner</th>
+            <th>Version</th>
+            <th>Downloads</th>
+            <th>Modified</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in files %}
+          <tr>
+            <td><input type="checkbox" class="form-check-input file-checkbox" name="file_ids" value="{{ f.id }}"></td>
+            <td>
+              <a href="/files/{{ f.id }}/" class="fw-semibold text-decoration-none">
+                <i class="fa-solid {{ f.category.icon|default:'fa-file' }} me-2 text-primary"></i>{{ f.original_name }}
+              </a>
+              {% if f.active_lock %}<span class="badge bg-warning text-dark ms-1"><i class="fa-solid fa-lock"></i></span>{% endif %}
+              <div class="small text-muted">
+                {% for tag in f.tags.all %}<span class="badge bg-body-secondary text-body me-1">#{{ tag.name }}</span>{% endfor %}
+              </div>
+            </td>
+            <td class="small">{{ f.category.name|default:"Other" }}</td>
+            <td class="small font-mono">{{ f.size_bytes|filesizeformat }}</td>
+            <td class="small">{{ f.owner.username }}</td>
+            <td class="small"><span class="badge bg-secondary">v{{ f.current_version_number }}</span></td>
+            <td class="small">{{ f.download_count }}</td>
+            <td class="small text-muted">{{ f.updated_at|date:"M d, H:i" }}</td>
+            <td class="text-end">
+              <div class="btn-group btn-group-sm">
+                <a href="/files/{{ f.id }}/preview/" class="btn btn-outline-secondary" title="Preview"><i class="fa-solid fa-eye"></i></a>
+                <a href="/files/{{ f.id }}/download/" class="btn btn-outline-primary" title="Download"><i class="fa-solid fa-download"></i></a>
+                <a href="/files/{{ f.id }}/" class="btn btn-outline-info" title="Details"><i class="fa-solid fa-circle-info"></i></a>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="9" class="text-center p-4 text-muted">No files found in this view. Upload a file above or clear filters.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const selectAll = document.getElementById("selectAllFiles");
+  if (selectAll) {
+    selectAll.addEventListener("change", () => {
+      document.querySelectorAll(".file-checkbox").forEach((cb) => { cb.checked = selectAll.checked; });
+    });
+  }
+
+  const dropzone = document.getElementById("uploadDropzone");
+  const fileInput = document.getElementById("uploadFileInput");
+  const form = document.getElementById("uploadForm");
+  const progWrap = document.getElementById("uploadProgressWrap");
+  const progBar = document.getElementById("uploadProgressBar");
+
+  if (dropzone && fileInput && form) {
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        ajaxUpload();
+      }
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) {
+        dropzone.querySelector(".fw-semibold").textContent = `${fileInput.files.length} file(s) ready to upload`;
+      }
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      ajaxUpload();
+    });
+
+    function ajaxUpload() {
+      if (!fileInput.files.length) {
+        SmartVault.showToast("Please select a file first.", "warning");
+        return;
+      }
+      const fd = new FormData(form);
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", form.action);
+      xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+      xhr.setRequestHeader("X-CSRFToken", SmartVault.getCsrfToken());
+      progWrap.classList.remove("d-none");
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          progBar.style.width = `${Math.round((ev.loaded / ev.total) * 100)}%`;
+        }
+      };
+      xhr.onload = () => {
+        progWrap.classList.add("d-none");
+        let resp = {};
+        try { resp = JSON.parse(xhr.responseText); } catch (_) {}
+        if (xhr.status >= 200 && xhr.status < 300) {
+          if (resp.duplicates && resp.duplicates.length) {
+            SmartVault.showToast(`Duplicate noticed for ${resp.duplicates[0].uploaded} (deduplicated safely).`, "warning");
+          } else {
+            SmartVault.showToast("Upload complete!", "success");
+          }
+          setTimeout(() => window.location.reload(), 600);
+        } else {
+          const err = (resp.errors && resp.errors.join("; ")) || resp.error || "Upload failed.";
+          SmartVault.showToast(err, "danger");
+        }
+      };
+      xhr.send(fd);
+    }
+  }
+})();
+</script>
+{% endblock %}

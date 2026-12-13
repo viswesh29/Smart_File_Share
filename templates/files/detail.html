@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}{{ file.original_name }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <a href="/files/" class="small text-decoration-none"><i class="fa-solid fa-arrow-left me-1"></i>Back to Files</a>
+    <h4 class="fw-bold mb-0 mt-1">{{ file.original_name }}</h4>
+    <div class="small text-muted">
+      Owner: {{ file.owner.username }} · {{ file.size_bytes|filesizeformat }} · Version v{{ file.current_version_number }}
+      {% if file.is_dedup_reference %}<span class="badge bg-info-subtle text-info-emphasis ms-1">Deduplicated Blob</span>{% endif %}
+      {% if lock %}<span class="badge bg-warning text-dark ms-1"><i class="fa-solid fa-lock me-1"></i>Locked by {{ lock.locked_by.username }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="/files/{{ file.id }}/preview/" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-eye me-1"></i>Preview</a>
+    {% if can_download %}<a href="/files/{{ file.id }}/download/" class="btn btn-sm btn-primary"><i class="fa-solid fa-download me-1"></i>Download</a>{% endif %}
+    <a href="/files/{{ file.id }}/versions/" class="btn btn-sm btn-outline-info"><i class="fa-solid fa-code-branch me-1"></i>Versions ({{ versions|length }})</a>
+    {% if can_manage %}<a href="/access/permissions/{{ file.id }}/" class="btn btn-sm btn-outline-success"><i class="fa-solid fa-user-lock me-1"></i>Permissions</a>{% endif %}
+    {% if can_delete %}
+    <button type="button" class="btn btn-sm btn-outline-danger" id="deleteFileBtn" data-file-id="{{ file.id }}">
+      <i class="fa-solid fa-trash me-1"></i>Delete
+    </button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <!-- Metadata & Actions -->
+    <div class="sv-card p-3 mb-3">
+      <h6 class="fw-bold mb-2">Metadata &amp; File Controls</h6>
+      <div class="row small g-2 mb-3">
+        <div class="col-md-6"><strong>Category:</strong> {{ file.category.name|default:"Other" }}</div>
+        <div class="col-md-6"><strong>MIME:</strong> {{ file.mime_type }}</div>
+        <div class="col-12"><strong>SHA-256:</strong> <code class="small">{{ file.sha256_hash }}</code></div>
+        <div class="col-12"><strong>TF-IDF Keywords:</strong> {{ file.extracted_keywords|default:"None extracted" }}</div>
+      </div>
+
+      {% if can_edit %}
+      <div class="row g-2">
+        <div class="col-md-6">
+          <form method="post" action="/files/{{ file.id }}/rename/" class="input-group input-group-sm">
+            {% csrf_token %}
+            <input type="text" name="new_name" value="{{ file.original_name }}" class="form-control">
+            <button class="btn btn-outline-primary" type="submit">Rename</button>
+          </form>
+        </div>
+        <div class="col-md-6">
+          <form method="post" action="/files/{{ file.id }}/move/" class="input-group input-group-sm">
+            {% csrf_token %}
+            <select name="folder_id" class="form-select">
+              <option value="">Root</option>
+              {% for fld in folders %}
+              <option value="{{ fld.id }}" {% if file.folder_id == fld.id %}selected{% endif %}>{{ fld.name }}</option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-outline-primary" type="submit">Move</button>
+          </form>
+        </div>
+        <div class="col-md-8">
+          <form method="post" action="/files/{{ file.id }}/tags/" class="input-group input-group-sm">
+            {% csrf_token %}
+            <input type="text" name="tags" class="form-control" value="{% for t in file.tags.all %}{{ t.name }}{% if not forloop.last %}, {% endif %}{% endfor %}" placeholder="Tags...">
+            <button class="btn btn-outline-secondary" type="submit">Update Tags</button>
+          </form>
+        </div>
+        <div class="col-md-4">
+          <form method="post" action="/files/{{ file.id }}/copy/">
+            {% csrf_token %}
+            <button class="btn btn-sm btn-outline-secondary w-100" type="submit"><i class="fa-solid fa-copy me-1"></i>Duplicate Copy</button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Locking Controls -->
+    <div class="sv-card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-lock me-2 text-warning"></i>File Locking (HashMap)</h6>
+        {% if lock %}<span class="badge bg-warning text-dark">Expires {{ lock.expires_at|date:"H:i UTC" }}</span>{% else %}<span class="badge bg-success">Unlocked</span>{% endif %}
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        {% if can_edit and not lock %}
+        <form method="post" action="/files/{{ file.id }}/lock/" class="d-flex gap-2">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="acquire">
+          <input type="text" name="reason" class="form-control form-control-sm" placeholder="Lock reason..." value="Editing">
+          <button class="btn btn-sm btn-warning" type="submit">Acquire Lock (30m)</button>
+        </form>
+        {% elif lock and lock.locked_by_id == user.id %}
+        <form method="post" action="/files/{{ file.id }}/lock/">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="release">
+          <button class="btn btn-sm btn-success" type="submit">Release My Lock</button>
+        </form>
+        {% endif %}
+        {% if lock and user.is_admin_role %}
+        <form method="post" action="/files/{{ file.id }}/lock/">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="force_unlock">
+          <button class="btn btn-sm btn-danger" type="submit">Admin Force-Unlock</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Collaboration Comments -->
+    <div class="sv-card p-3 mb-3">
+      <h6 class="fw-bold mb-2"><i class="fa-solid fa-comments me-2 text-primary"></i>Collaboration &amp; Comments</h6>
+      <form method="post" action="/files/{{ file.id }}/comments/" class="mb-3">
+        {% csrf_token %}
+        <div class="input-group input-group-sm">
+          <input type="text" name="content" class="form-control" placeholder="Add a comment or review note..." required>
+          <button class="btn btn-primary" type="submit">Post</button>
+        </div>
+      </form>
+      <div class="list-group list-group-flush small mb-3">
+        {% for c in comments %}
+        <div class="list-group-item px-0">
+          <div class="d-flex justify-content-between">
+            <strong>{{ c.author.username }}</strong>
+            <span class="text-muted">{{ c.created_at|date:"M d, H:i" }}</span>
+          </div>
+          <div>{{ c.content }}</div>
+        </div>
+        {% empty %}
+        <div class="text-muted small">No comments yet.</div>
+        {% endfor %}
+      </div>
+      <div class="small fw-semibold mb-1">Contributor Summary</div>
+      <div class="d-flex flex-wrap gap-2">
+        {% for uname, stats in contributions.items %}
+        <span class="badge bg-body-secondary text-body">{{ uname }}: {{ stats.versions }} ver, {{ stats.comments }} comments</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Dependencies & Recommendations -->
+  <div class="col-lg-5">
+    <div class="sv-card p-3 mb-3">
+      <h6 class="fw-bold mb-2"><i class="fa-solid fa-diagram-project me-2 text-primary"></i>File Dependencies &amp; Impact (DFS/BFS)</h6>
+      {% if can_edit %}
+      <form method="post" action="/files/{{ file.id }}/dependencies/add/" class="row g-2 mb-3">
+        {% csrf_token %}
+        <div class="col-6">
+          <select name="target_file_id" class="form-select form-select-sm" required>
+            <option value="">Target file...</option>
+            {% for af in accessible_files %}
+            <option value="{{ af.id }}">{{ af.original_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-4">
+          <select name="link_type" class="form-select form-select-sm">
+            <option value="depends_on">Depends On</option>
+            <option value="related_to">Related To</option>
+            <option value="supersedes">Supersedes</option>
+          </select>
+        </div>
+        <div class="col-2">
+          <button class="btn btn-sm btn-primary w-100" type="submit">Link</button>
+        </div>
+      </form>
+      {% endif %}
+
+      <div class="small mb-2">
+        <strong>If deleted, downstream files affected (BFS):</strong>
+        {% if impact.downstream_affected %}
+          {% for df in impact.downstream_affected %}<span class="badge bg-danger-subtle text-danger-emphasis">{{ df.original_name }}</span>{% endfor %}
+        {% else %}
+          <span class="text-muted">None</span>
+        {% endif %}
+      </div>
+
+      <div id="depCyCanvas" style="height: 220px; border: 1px solid var(--border-color); border-radius: 8px;" class="mb-2"></div>
+
+      <ul class="list-group list-group-flush small">
+        {% for dl in dep_links %}
+        <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+          <span>{{ dl.source_file.original_name }} <span class="badge bg-secondary">{{ dl.get_link_type_display }}</span> {{ dl.target_file.original_name }}</span>
+          {% if can_edit and dl.source_file_id == file.id %}
+          <form method="post" action="/files/{{ file.id }}/dependencies/{{ dl.id }}/remove/">
+            {% csrf_token %}
+            <button class="btn btn-sm btn-link text-danger p-0" type="submit"><i class="fa-solid fa-xmark"></i></button>
+          </form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="sv-card p-3">
+      <h6 class="fw-bold mb-1">Related Files (Jaccard &amp; Co-Access)</h6>
+      <div class="small text-muted mb-2">Recommended using activity and tag similarity (no external AI)</div>
+      <div class="list-group list-group-flush small">
+        {% for rel in related_files %}
+        <a href="/files/{{ rel.file.id }}/" class="list-group-item list-group-item-action px-0">
+          <div class="fw-semibold">{{ rel.file.original_name }}</div>
+          <div class="text-muted">{{ rel.reason }}</div>
+        </a>
+        {% empty %}
+        <div class="text-muted">No related files found yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const delBtn = document.getElementById("deleteFileBtn");
+  if (delBtn) {
+    delBtn.addEventListener("click", async () => {
+      try {
+        const fid = delBtn.getAttribute("data-file-id");
+        const data = await SmartVault.apiFetch(`/files/${fid}/delete/`, {
+          method: "POST",
+          headers: { "X-Requested-With": "XMLHttpRequest" }
+        });
+        SmartVault.showToast(data.message || "Moved to Recycle Bin", "success", data.undo_url);
+        setTimeout(() => { window.location.href = "/files/"; }, 1800);
+      } catch (err) {
+        SmartVault.showToast(err.message, "danger");
+      }
+    });
+  }
+
+  const gData = {{ dep_graph_json|safe }};
+  const cyContainer = document.getElementById("depCyCanvas");
+  if (cyContainer && typeof cytoscape !== "undefined" && gData.nodes.length) {
+    const elements = [];
+    gData.nodes.forEach((n) => elements.push({ data: { id: n.id, label: n.label } }));
+    gData.edges.forEach((e, idx) => elements.push({ data: { id: "e" + idx, source: e.source, target: e.target, label: e.label } }));
+    cytoscape({
+      container: cyContainer,
+      elements,
+      style: [
+        { selector: "node", style: { "background-color": "#2563eb", "label": "data(label)", "font-size": "10px", "color": "#475569" } },
+        { selector: "edge", style: { "width": 2, "line-color": "#94a3b8", "target-arrow-color": "#94a3b8", "target-arrow-shape": "triangle", "curve-style": "bezier", "label": "data(label)", "font-size": "9px" } }
+      ],
+      layout: { name: "breadthfirst", padding: 12 }
+    });
+  }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Shared File — {{ file.original_name }}{% endblock %}
+{% block content %}
+<div class="sv-card p-4 mx-auto" style="max-width: 720px;">
+  <h4 class="fw-bold mb-1">{{ file.original_name }}</h4>
+  <div class="small text-muted mb-3">Shared by {{ link.created_by.username }} · Mode: {{ link.get_mode_display }} · Expires {{ link.expires_at|date:"M d, Y H:i UTC" }}</div>
+  <div class="d-flex gap-2 mb-3">
+    {% if link.mode == 'download' %}
+    <a href="/s/{{ link.token }}/?action=download" class="btn btn-primary"><i class="fa-solid fa-download me-1"></i>Download File</a>
+    {% endif %}
+    {% if can_inline_preview %}
+    <a href="/s/{{ link.token }}/?action=preview" target="_blank" class="btn btn-outline-secondary"><i class="fa-solid fa-eye me-1"></i>Open Preview</a>
+    {% endif %}
+  </div>
+  {% if can_inline_preview %}
+  <iframe src="/s/{{ link.token }}/?action=preview" style="width: 100%; height: 420px; border: 1px solid var(--border-color); border-radius: 8px;"></iframe>
+  {% endif %}
+</div>
+{% endblock %}
+{% block auth_content %}
+<div class="sv-card p-4 mx-auto mt-4" style="max-width: 720px;">
+  <h4 class="fw-bold mb-1">{{ file.original_name }}</h4>
+  <div class="small text-muted mb-3">Shared by {{ link.created_by.username }} · Mode: {{ link.get_mode_display }}</div>
+  {% if link.mode == 'download' %}
+  <a href="/s/{{ link.token }}/?action=download" class="btn btn-primary mb-3"><i class="fa-solid fa-download me-1"></i>Download File</a>
+  {% endif %}
+  {% if can_inline_preview %}
+  <iframe src="/s/{{ link.token }}/?action=preview" style="width: 100%; height: 420px; border: 1px solid var(--border-color); border-radius: 8px;"></iframe>
+  {% endif %}
+</div>
+{% endblock %}

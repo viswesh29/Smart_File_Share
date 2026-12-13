@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}User Management{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="fw-bold mb-0">User &amp; Role Management</h4>
+    <div class="small text-muted">Administrator control over roles, account status, and storage quotas</div>
+  </div>
+</div>
+
+<div class="sv-card p-3">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Failed Logins</th>
+          <th>Quota (MB)</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users_list %}
+        <tr>
+          <td class="fw-semibold">{{ u.username }}</td>
+          <td class="small text-muted">{{ u.email }}</td>
+          <td colspan="5">
+            <form method="post" action="/admin-panel/users/{{ u.id }}/update/" class="row g-2 align-items-center">
+              {% csrf_token %}
+              <div class="col-md-3">
+                <select name="role" class="form-select form-select-sm">
+                  {% for r_code, r_label in role_choices %}
+                  <option value="{{ r_code }}" {% if u.role == r_code %}selected{% endif %}>{{ r_label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-3">
+                <select name="status" class="form-select form-select-sm">
+                  {% for s_code, s_label in status_choices %}
+                  <option value="{{ s_code }}" {% if u.status == s_code %}selected{% endif %}>{{ s_label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-2">
+                <span class="badge {% if u.failed_login_count >= 5 %}bg-danger{% else %}bg-secondary{% endif %}">{{ u.failed_login_count }}</span>
+              </div>
+              <div class="col-md-2">
+                <input type="number" name="quota_mb" class="form-control form-control-sm" value="{{ u.storage_quota_bytes|divisibleby:1048576|yesno:'' }}{% widthratio u.storage_quota_bytes 1048576 1 %}" min="10">
+              </div>
+              <div class="col-md-2">
+                <button type="submit" class="btn btn-sm btn-primary w-100">Save</button>
+              </div>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

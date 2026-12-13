@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}404 Not Found{% endblock %}
+{% block content %}
+<div class="sv-card p-5 text-center mx-auto" style="max-width: 520px;">
+  <div class="display-4 text-warning mb-2"><i class="fa-solid fa-compass"></i></div>
+  <h2 class="fw-bold">404 — Page Not Found</h2>
+  <p class="text-muted">The requested file, link, or page could not be found.</p>
+  <a href="/" class="btn btn-primary mt-2">Return to Dashboard</a>
+</div>
+{% endblock %}
+{% block auth_content %}
+<div class="sv-card p-5 text-center mx-auto mt-5" style="max-width: 520px;">
+  <h2 class="fw-bold">404 — Page Not Found</h2>
+  <a href="/" class="btn btn-primary mt-2">Go Home</a>
+</div>
+{% endblock %}

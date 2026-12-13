@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Recycle Bin{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">Recycle Bin &amp; Operation Recovery (LIFO Stack)</h4>
+    <div class="small text-muted">Top of stack is the most recently deleted item; Undo/Redo uses an operation stack.</div>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="post" action="/files/undo/">
+      {% csrf_token %}
+      <button class="btn btn-sm btn-outline-primary" type="submit" {% if not undo_available %}disabled{% endif %}><i class="fa-solid fa-rotate-left me-1"></i>Undo Last Op</button>
+    </form>
+    <form method="post" action="/files/redo/">
+      {% csrf_token %}
+      <button class="btn btn-sm btn-outline-secondary" type="submit" {% if not redo_available %}disabled{% endif %}><i class="fa-solid fa-rotate-right me-1"></i>Redo</button>
+    </form>
+  </div>
+</div>
+
+<div class="sv-card p-3">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Stack Position</th>
+          <th>Filename</th>
+          <th>Original Folder</th>
+          <th>Deleted By</th>
+          <th>Deleted At</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rec in deleted_records %}
+        <tr>
+          <td>{% if forloop.first %}<span class="badge bg-primary">TOP (PEEK)</span>{% else %}<span class="text-muted small">#{{ forloop.counter }}</span>{% endif %}</td>
+          <td class="fw-semibold">{{ rec.file.original_name }}</td>
+          <td class="small text-muted">{{ rec.original_folder.name|default:"Root" }}</td>
+          <td class="small">{{ rec.deleted_by.username|default:"system" }}</td>
+          <td class="small text-muted">{{ rec.deleted_at|date:"M d, Y H:i" }}</td>
+          <td class="text-end">
+            <div class="d-inline-flex gap-2">
+              <form method="post" action="/files/recycle-bin/{{ rec.id }}/restore/">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-success" type="submit">Restore</button>
+              </form>
+              <form method="post" action="/files/recycle-bin/{{ rec.id }}/delete/" onsubmit="return confirm('Permanently delete this file? This cannot be undone.');">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-danger" type="submit">Permanent Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center p-4 text-muted">Recycle Bin Stack is empty.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

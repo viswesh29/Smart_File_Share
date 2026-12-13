@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Admin Audit &amp; Reports{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">Audit Logs &amp; Administrative Reports</h4>
+    <div class="small text-muted">Full ActivityLog timeline (Singly Linked List traversal) with CSV exports.</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="/analytics/export/audit/" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-download me-1"></i>Audit CSV</a>
+    <a href="/analytics/export/security/" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-download me-1"></i>Security CSV</a>
+    <a href="/analytics/export/storage/" class="btn btn-sm btn-outline-success"><i class="fa-solid fa-download me-1"></i>Storage CSV</a>
+  </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-2 mb-3">
+  <div class="col-6 col-md-2"><div class="sv-card p-2 text-center"><div class="small text-muted">Events</div><div class="fw-bold fs-5">{{ summary.total_events }}</div></div></div>
+  <div class="col-6 col-md-2"><div class="sv-card p-2 text-center"><div class="small text-muted">Uploads</div><div class="fw-bold fs-5">{{ summary.uploads }}</div></div></div>
+  <div class="col-6 col-md-2"><div class="sv-card p-2 text-center"><div class="small text-muted">Downloads</div><div class="fw-bold fs-5">{{ summary.downloads }}</div></div></div>
+  <div class="col-6 col-md-2"><div class="sv-card p-2 text-center"><div class="small text-muted">Shares</div><div class="fw-bold fs-5">{{ summary.shares }}</div></div></div>
+  <div class="col-6 col-md-2"><div class="sv-card p-2 text-center"><div class="small text-muted">Denials</div><div class="fw-bold fs-5 text-danger">{{ summary.denials }}</div></div></div>
+  <div class="col-6 col-md-2"><div class="sv-card p-2 text-center"><div class="small text-muted">Security Alerts</div><div class="fw-bold fs-5 text-warning">{{ summary.security_events }}</div></div></div>
+</div>
+
+<div class="sv-card p-3 mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small mb-1">Period</label>
+      <select name="range" class="form-select form-select-sm">
+        <option value="daily" {% if range_filter == 'daily' %}selected{% endif %}>Daily (24h)</option>
+        <option value="weekly" {% if range_filter == 'weekly' %}selected{% endif %}>Weekly (7d)</option>
+        <option value="monthly" {% if range_filter == 'monthly' %}selected{% endif %}>Monthly (30d)</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small mb-1">Action</label>
+      <select name="action" class="form-select form-select-sm">
+        <option value="">All Actions</option>
+        {% for act in distinct_actions %}<option value="{{ act }}" {% if action_filter == act %}selected{% endif %}>{{ act }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small mb-1">User</label>
+      <select name="user" class="form-select form-select-sm">
+        <option value="">All Users</option>
+        {% for u in users %}<option value="{{ u.username }}" {% if user_filter == u.username %}selected{% endif %}>{{ u.username }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3"><button class="btn btn-sm btn-primary w-100" type="submit">Filter Logs</button></div>
+  </form>
+</div>
+
+<div class="sv-card p-3">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-2">
+      <thead><tr><th>Timestamp</th><th>User</th><th>Action</th><th>File</th><th>Status</th><th>IP</th></tr></thead>
+      <tbody>
+        {% for log in page_obj %}
+        <tr>
+          <td class="small font-mono text-muted">{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+          <td class="small fw-semibold">{{ log.user.username|default:"anonymous" }}</td>
+          <td class="small"><code>{{ log.action }}</code></td>
+          <td class="small">{{ log.file.original_name|default:"-" }}</td>
+          <td>{% if log.success %}<span class="badge bg-success">OK</span>{% else %}<span class="badge bg-danger">Denied</span>{% endif %}</td>
+          <td class="small font-mono text-muted">{{ log.ip_address|default:"-" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center p-3 text-muted">No audit logs in this window.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page_obj.has_other_pages %}
+  <nav>
+    <ul class="pagination pagination-sm mb-0">
+      {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&range={{ range_filter }}&action={{ action_filter }}&user={{ user_filter }}">Prev</a></li>{% endif %}
+      <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+      {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&range={{ range_filter }}&action={{ action_filter }}&user={{ user_filter }}">Next</a></li>{% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

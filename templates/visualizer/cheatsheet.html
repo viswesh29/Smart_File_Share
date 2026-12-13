@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}DS Cheat-Sheet{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">Data Structures &amp; Complexity Cheat-Sheet</h4>
+    <div class="small text-muted">Printable summary of all 19 structures, SmartVault project mapping, and Big-O bounds.</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="/lab/cheatsheet/?format=md" class="btn btn-sm btn-primary"><i class="fa-solid fa-download me-1"></i>Download Markdown</a>
+    <button onclick="window.print()" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-print me-1"></i>Print / Save PDF</button>
+  </div>
+</div>
+
+<div class="sv-card p-3">
+  <div class="table-responsive">
+    <table class="table table-sm table-bordered align-middle mb-0">
+      <thead><tr><th>Structure</th><th>Used In Project</th><th>Best</th><th>Average</th><th>Worst</th><th>Space</th></tr></thead>
+      <tbody>
+        {% for s in structures %}
+        <tr>
+          <td class="fw-semibold"><a href="/lab/{{ s.slug }}/">{{ s.name }}</a></td>
+          <td class="small">{{ s.used_in }}</td>
+          <td class="small font-mono">{{ s.time_best }}</td>
+          <td class="small font-mono">{{ s.time_avg }}</td>
+          <td class="small font-mono">{{ s.time_worst }}</td>
+          <td class="small font-mono">{{ s.space }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

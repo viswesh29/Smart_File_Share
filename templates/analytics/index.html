@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Analytics &amp; Storage Prediction{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">Analytics, Access Heatmap &amp; Storage Management</h4>
+    <div class="small text-muted">Real ActivityLog telemetry, 7&times;24 access matrix, Min-Heap large files, and Least-Squares OLS prediction.</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="?period=daily" class="btn btn-sm {% if period == 'daily' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Daily</a>
+    <a href="?period=weekly" class="btn btn-sm {% if period == 'weekly' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Weekly</a>
+    <a href="?period=monthly" class="btn btn-sm {% if period == 'monthly' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Monthly</a>
+    <a href="/analytics/export/storage/" class="btn btn-sm btn-outline-success"><i class="fa-solid fa-file-csv me-1"></i>Storage CSV</a>
+    <button onclick="window.print()" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-print me-1"></i>Print</button>
+  </div>
+</div>
+
+<!-- Charts & Storage Prediction -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Uploads vs Downloads ({{ period|title }})</h6>
+      <canvas id="analyticsSeriesChart" height="210"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="sv-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0">Storage Prediction (Estimate)</h6>
+        <span class="badge bg-info-subtle text-info-emphasis">Least Squares OLS</span>
+      </div>
+      {% if prediction.enough_data %}
+      <div class="small mb-2">
+        <div>Used: <strong>{{ prediction.current_used_bytes|filesizeformat }}</strong> / {{ prediction.quota_bytes|filesizeformat }}</div>
+        <div>Estimated Growth Rate: <strong>{{ prediction.slope_mb_per_month }} MB/month</strong></div>
+        <div>Projected Months Until Full (estimate):
+          <strong>{% if prediction.months_until_full != None %}{{ prediction.months_until_full }} months{% else %}Stable / Flat{% endif %}</strong>
+        </div>
+        {% if prediction.warning %}
+        <div class="alert alert-warning py-1 px-2 small mt-2 mb-1">Warning: Projected to approach quota within 3 months!</div>
+        {% endif %}
+      </div>
+      <canvas id="predictionChart" height="145"></canvas>
+      {% else %}
+      <div class="alert alert-secondary small mt-3 mb-0">{{ prediction.message }}</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- 7x24 Access Heatmap -->
+<div class="sv-card p-3 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h6 class="fw-bold mb-0">Access Heatmap (Day of Week &times; Hour UTC)</h6>
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <input type="hidden" name="period" value="{{ period }}">
+      <input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm">
+      <span class="small">to</span>
+      <input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm">
+      <button class="btn btn-sm btn-outline-primary" type="submit">Apply Range</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-bordered table-sm text-center align-middle mb-0" style="font-size: 0.72rem;">
+      <thead>
+        <tr>
+          <th>Day</th>
+          {% for h in heatmap.hours %}<th>{{ h }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in heatmap.matrix %}
+        <tr>
+          <th class="text-start">{% if forloop.counter0 == 0 %}Mon{% elif forloop.counter0 == 1 %}Tue{% elif forloop.counter0 == 2 %}Wed{% elif forloop.counter0 == 3 %}Thu{% elif forloop.counter0 == 4 %}Fri{% elif forloop.counter0 == 5 %}Sat{% else %}Sun{% endif %}</th>
+          {% for cell in row %}
+          <td class="heatmap-cell" data-val="{{ cell }}" data-max="{{ heatmap.max_val }}" title="{{ cell }} events">{{ cell }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Storage Breakdown & Top Large Files -->
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Largest Files (Top-5 Min-Heap)</h6>
+      <div class="list-group list-group-flush small">
+        {% for f in large_files %}
+        <a href="/files/{{ f.id }}/" class="list-group-item list-group-item-action px-0 d-flex justify-content-between">
+          <span class="fw-semibold">{{ f.original_name }}</span>
+          <span class="font-mono">{{ f.size_bytes|filesizeformat }}</span>
+        </a>
+        {% empty %}<div class="text-muted">No files yet.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">{% if per_user_storage %}Per-User Quota Usage{% else %}Top Accessed Files{% endif %}</h6>
+      {% if per_user_storage %}
+      <div class="list-group list-group-flush small">
+        {% for u in per_user_storage %}
+        <div class="list-group-item px-0">
+          <div class="d-flex justify-content-between mb-1"><strong>{{ u.username }}</strong><span>{{ u.used|filesizeformat }} / {{ u.quota|filesizeformat }} ({{ u.pct }}%)</span></div>
+          <div class="progress" style="height: 6px;"><div class="progress-bar" style="width: {{ u.pct }}%"></div></div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="list-group list-group-flush small">
+        {% for f in top_accessed %}
+        <a href="/files/{{ f.id }}/" class="list-group-item list-group-item-action px-0 d-flex justify-content-between">
+          <span>{{ f.original_name }}</span>
+          <span class="badge bg-primary">{{ f.open_count }} opens · {{ f.download_count }} dl</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  document.querySelectorAll(".heatmap-cell").forEach((td) => {
+    const val = parseFloat(td.getAttribute("data-val") || "0");
+    const max = parseFloat(td.getAttribute("data-max") || "1");
+    const alpha = val > 0 ? Math.min(0.9, 0.15 + (val / max) * 0.75) : 0.03;
+    td.style.backgroundColor = `rgba(37, 99, 235, ${alpha.toFixed(2)})`;
+    if (alpha > 0.55) td.style.color = "#ffffff";
+  });
+
+  const s = {{ series_json|safe }};
+  if (typeof Chart !== "undefined") {
+    new Chart(document.getElementById("analyticsSeriesChart"), {
+      type: "bar",
+      data: {
+        labels: s.labels,
+        datasets: [
+          { label: "Uploads", data: s.uploads, backgroundColor: "#2563eb", borderRadius: 4 },
+          { label: "Downloads", data: s.downloads, backgroundColor: "#16a34a", borderRadius: 4 }
+        ]
+      },
+      options: { scales: { y: { beginAtZero: true } } }
+    });
+
+    const predEl = document.getElementById("predictionChart");
+    if (predEl && s.prediction && s.prediction.enough_data) {
+      const labels = [...s.prediction.months, "Proj +1m", "Proj +2m", "Proj +3m"];
+      const actual = [...s.prediction.series_mb, null, null, null];
+      const proj = [
+        ...new Array(s.prediction.series_mb.length - 1).fill(null),
+        s.prediction.series_mb[s.prediction.series_mb.length - 1],
+        ...s.prediction.projected_mb
+      ];
+      new Chart(predEl, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            { label: "Actual (MB)", data: actual, borderColor: "#2563eb", tension: 0.2 },
+            { label: "Projected (Estimate MB)", data: proj, borderColor: "#d97706", borderDash: [5, 5], tension: 0.2 }
+          ]
+        }
+      });
+    }
+  }
+})();
+</script>
+{% endblock %}

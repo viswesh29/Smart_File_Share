@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Archive Manager{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">Archive Manager</h4>
+    <div class="small text-muted">Files inactive for &ge; {{ days }} days are suggested for cold storage in <code>private_storage/archive/</code>.</div>
+  </div>
+  <form method="get" class="d-flex gap-2 align-items-center">
+    <label class="small">Inactive Days:</label>
+    <input type="number" name="days" value="{{ days }}" min="1" class="form-control form-control-sm" style="width: 85px;">
+    <button class="btn btn-sm btn-outline-primary" type="submit">Filter</button>
+  </form>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Archive Suggestions ({{ suggestions|length }})</h6>
+      <div class="list-group list-group-flush small">
+        {% for f in suggestions %}
+        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+          <div>
+            <a href="/files/{{ f.id }}/" class="fw-semibold text-decoration-none">{{ f.original_name }}</a>
+            <div class="text-muted">{{ f.size_bytes|filesizeformat }} · Last accessed: {{ f.last_accessed_at|default:f.created_at|date:"M d, Y" }}</div>
+          </div>
+          <form method="post" action="/files/archive/{{ f.id }}/action/">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="archive">
+            <button class="btn btn-sm btn-outline-warning" type="submit">Archive</button>
+          </form>
+        </div>
+        {% empty %}
+        <div class="text-muted">No inactive files match this threshold. (Tip: Admins can advance the Time Machine clock by +30 days.)</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Archived Files History ({{ archived_records|length }})</h6>
+      <div class="list-group list-group-flush small">
+        {% for arch in archived_records %}
+        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+          <div>
+            <span class="fw-semibold">{{ arch.file.original_name }}</span>
+            <div class="text-muted">Archived {{ arch.archived_at|date:"M d, Y" }} by {{ arch.archived_by.username|default:"system" }}</div>
+          </div>
+          <form method="post" action="/files/archive/{{ arch.file.id }}/action/">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="restore">
+            <button class="btn btn-sm btn-outline-success" type="submit">Restore</button>
+          </form>
+        </div>
+        {% empty %}
+        <div class="text-muted">No archived files yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Duplicates{% endblock %}
+{% block content %}
+<div class="mb-3">
+  <h4 class="fw-bold mb-0">SHA-256 Duplicate Detection Report (HashMap)</h4>
+  <div class="small text-muted">Shows only duplicates within your authorized access scope (zero cross-user leakage).</div>
+</div>
+
+{% for grp in duplicate_groups %}
+<div class="sv-card p-3 mb-3">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="font-mono small"><strong>SHA-256:</strong> {{ grp.hash }}</div>
+    <span class="badge bg-warning text-dark">{{ grp.files|length }} copies · {{ grp.wasted_bytes|filesizeformat }} redundant</span>
+  </div>
+  <div class="list-group list-group-flush small">
+    {% for f in grp.files %}
+    <a href="/files/{{ f.id }}/" class="list-group-item list-group-item-action px-0 d-flex justify-content-between">
+      <span><i class="fa-solid fa-file me-2 text-primary"></i>{{ f.original_name }} {% if f.is_dedup_reference %}<span class="badge bg-info-subtle text-info-emphasis">Linked Blob</span>{% endif %}</span>
+      <span class="text-muted">{{ f.owner.username }} · {{ f.size_bytes|filesizeformat }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% empty %}
+<div class="sv-card p-4 text-center text-muted">No duplicate files detected in your visible scope.</div>
+{% endfor %}
+{% endblock %}

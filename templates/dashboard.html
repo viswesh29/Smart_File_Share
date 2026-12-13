@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">Workspace Dashboard</h4>
+    <div class="small text-muted">
+      {% if user.is_admin_role %}System-wide metrics{% else %}Authorized scope for {{ user.username }} ({{ user.get_role_label }}){% endif %}
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    {% if user.role != 'guest' %}
+    <a href="/files/" class="btn btn-sm btn-primary"><i class="fa-solid fa-cloud-arrow-up me-1"></i>Open File Manager</a>
+    {% endif %}
+    <a href="/lab/" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-flask me-1"></i>Open DS Lab</a>
+  </div>
+</div>
+
+<!-- 8 KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="sv-card kpi-card">
+      <div><div class="kpi-label">Total Files</div><div class="kpi-value">{{ kpis.total_files }}</div></div>
+      <div class="kpi-icon bg-primary-subtle text-primary"><i class="fa-solid fa-file"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="sv-card kpi-card">
+      <div><div class="kpi-label">Total Users</div><div class="kpi-value">{{ kpis.total_users }}</div></div>
+      <div class="kpi-icon bg-info-subtle text-info"><i class="fa-solid fa-users"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="sv-card kpi-card">
+      <div><div class="kpi-label">Shared Files</div><div class="kpi-value">{{ kpis.shared_files }}</div></div>
+      <div class="kpi-icon bg-success-subtle text-success"><i class="fa-solid fa-share-nodes"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="sv-card kpi-card">
+      <div><div class="kpi-label">Pending Requests</div><div class="kpi-value">{{ kpis.pending_requests }}</div></div>
+      <div class="kpi-icon bg-warning-subtle text-warning"><i class="fa-solid fa-hourglass-half"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="sv-card kpi-card">
+      <div><div class="kpi-label">Active Links</div><div class="kpi-value">{{ kpis.active_links }}</div></div>
+      <div class="kpi-icon bg-primary-subtle text-primary"><i class="fa-solid fa-link"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="sv-card kpi-card">
+      <div><div class="kpi-label">Storage Used</div><div class="kpi-value">{{ kpis.storage_used|filesizeformat }}</div></div>
+      <div class="kpi-icon bg-secondary-subtle text-secondary"><i class="fa-solid fa-hard-drive"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="sv-card kpi-card">
+      <div><div class="kpi-label">Expiring Links (24h)</div><div class="kpi-value">{{ kpis.expiring_links }}</div></div>
+      <div class="kpi-icon bg-warning-subtle text-warning"><i class="fa-solid fa-clock"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="sv-card kpi-card">
+      <div><div class="kpi-label">Security Alerts</div><div class="kpi-value">{{ kpis.security_alerts }}</div></div>
+      <div class="kpi-icon bg-danger-subtle text-danger"><i class="fa-solid fa-shield-exclamation"></i></div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Categories Breakdown</h6>
+      <canvas id="catDonutChart" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Storage by Category (MB)</h6>
+      <canvas id="storageBarChart" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">7-Day User Activity &amp; Requests</h6>
+      <canvas id="activityLineChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Circular Queue Monitor -->
+<div class="sv-card p-3 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+    <div>
+      <h6 class="fw-bold mb-0"><i class="fa-solid fa-circle-notch me-2 text-primary"></i>Circular Queue Activity Monitor (Capacity = {{ cq_snapshot.capacity }})</h6>
+      <div class="small text-muted">Fixed ring buffer: Head={{ cq_snapshot.head }}, Tail={{ cq_snapshot.tail }}, Overwritten={{ cq_snapshot.overwritten_count }}</div>
+    </div>
+    <a href="/lab/circular-queue/" class="btn btn-sm btn-outline-primary">Visualize in Lab</a>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% for slot in cq_snapshot.buffer %}
+    <div class="cq-slot {% if forloop.counter0 == cq_snapshot.head %}head{% endif %} {% if forloop.counter0 == cq_snapshot.tail %}tail{% endif %} {% if forloop.counter0 == cq_snapshot.last_overwritten_index %}overwritten{% endif %}">
+      <div class="fw-bold text-muted">#{{ forloop.counter0 }}
+        {% if forloop.counter0 == cq_snapshot.head %}<span class="badge bg-success">H</span>{% endif %}
+        {% if forloop.counter0 == cq_snapshot.tail %}<span class="badge bg-primary">T</span>{% endif %}
+      </div>
+      {% if slot %}
+      <div class="text-truncate fw-semibold" title="{{ slot.user }}: {{ slot.action }}">{{ slot.action }}</div>
+      <div class="text-muted text-truncate">{{ slot.user }}</div>
+      {% else %}
+      <div class="text-muted fst-italic">empty</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Panels Row -->
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Recent Activity</h6>
+      <div class="list-group list-group-flush small">
+        {% for log in recent_logs %}
+        <div class="list-group-item px-0 d-flex justify-content-between">
+          <div>
+            <span class="fw-semibold">{{ log.user.username|default:"anon" }}</span>
+            <span class="badge {% if log.success %}bg-primary-subtle text-primary{% else %}bg-danger-subtle text-danger{% endif %}">{{ log.action }}</span>
+            {% if log.file %}<a href="/files/{{ log.file.id }}/" class="text-decoration-none">{{ log.file.original_name|truncatechars:22 }}</a>{% endif %}
+          </div>
+          <span class="text-muted">{{ log.created_at|date:"H:i" }}</span>
+        </div>
+        {% empty %}
+        <div class="text-muted">No recent activity yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Recent Uploads</h6>
+      <div class="list-group list-group-flush small">
+        {% for f in recent_uploads %}
+        <a href="/files/{{ f.id }}/" class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center">
+          <div class="text-truncate me-2">
+            <i class="fa-solid fa-file me-1 text-primary"></i>
+            <span class="fw-semibold">{{ f.original_name }}</span>
+          </div>
+          <span class="text-muted flex-shrink-0">{{ f.size_bytes|filesizeformat }}</span>
+        </a>
+        {% empty %}
+        <div class="text-muted">No files uploaded yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Most Downloaded</h6>
+      <div class="list-group list-group-flush small">
+        {% for f in most_downloaded %}
+        <a href="/files/{{ f.id }}/" class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center">
+          <span class="text-truncate fw-semibold">{{ f.original_name }}</span>
+          <span class="badge bg-success">{{ f.download_count }} dl</span>
+        </a>
+        {% empty %}
+        <div class="text-muted">No downloads recorded yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const data = {{ charts_json|safe }};
+  if (typeof Chart === "undefined") return;
+
+  new Chart(document.getElementById("catDonutChart"), {
+    type: "doughnut",
+    data: {
+      labels: data.cat_labels.length ? data.cat_labels : ["No Files"],
+      datasets: [{
+        data: data.cat_values.length ? data.cat_values : [1],
+        backgroundColor: ["#2563eb", "#16a34a", "#ea580c", "#9333ea", "#0284c7", "#64748b", "#d97706"]
+      }]
+    },
+    options: { plugins: { legend: { position: "bottom" } } }
+  });
+
+  new Chart(document.getElementById("storageBarChart"), {
+    type: "bar",
+    data: {
+      labels: data.cat_labels,
+      datasets: [{ label: "MB Used", data: data.storage_cat_mb, backgroundColor: "#3b82f6", borderRadius: 6 }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+
+  new Chart(document.getElementById("activityLineChart"), {
+    type: "line",
+    data: {
+      labels: data.days_labels,
+      datasets: [{ label: "Actions", data: data.days_counts, borderColor: "#16a34a", tension: 0.3, fill: true, backgroundColor: "rgba(22,163,74,0.12)" }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+})();
+</script>
+{% endblock %}

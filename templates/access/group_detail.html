@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Group — {{ group.name }}{% endblock %}
+{% block content %}
+<div class="mb-3">
+  <a href="/access/groups/" class="small text-decoration-none"><i class="fa-solid fa-arrow-left me-1"></i>Back to Groups</a>
+  <h4 class="fw-bold mb-0 mt-1">{{ group.name }}</h4>
+  <div class="small text-muted">{{ group.description }}</div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="sv-card p-3">
+      <h6 class="fw-bold mb-3">Members ({{ memberships|length }})</h6>
+      {% if can_manage %}
+      <form method="post" class="d-flex gap-2 mb-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_member">
+        <select name="user_id" class="form-select form-select-sm">
+          {% for u in all_users %}<option value="{{ u.id }}">{{ u.username }} ({{ u.get_role_label }})</option>{% endfor %}
+        </select>
+        <button class="btn btn-sm btn-primary" type="submit">Add</button>
+      </form>
+      {% endif %}
+      <div class="list-group list-group-flush small">
+        {% for m in memberships %}
+        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+          <span><strong>{{ m.user.username }}</strong> <span class="badge bg-secondary">{{ m.get_role_in_group_display }}</span></span>
+          {% if can_manage %}
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="remove_member">
+            <input type="hidden" name="user_id" value="{{ m.user_id }}">
+            <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="sv-card p-3">
+      <h6 class="fw-bold mb-3">Files Shared with Group</h6>
+      <div class="list-group list-group-flush small">
+        {% for p in shared_perms %}
+        <a href="/files/{{ p.file_id }}/" class="list-group-item list-group-item-action px-0 d-flex justify-content-between">
+          <span class="fw-semibold">{{ p.file.original_name }}</span>
+          <span class="badge bg-success">{{ p.permission }}</span>
+        </a>
+        {% empty %}
+        <div class="text-muted">No files shared with this group yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

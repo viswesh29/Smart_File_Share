@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Recommendations &amp; Popularity{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="fw-bold mb-0">Recommendations &amp; Popularity Ranking</h4>
+    <div class="small text-muted">Recommended using activity and tag similarity (no external AI). Top-K via Min-Heap; full ranking via Merge Sort.</div>
+  </div>
+</div>
+
+<!-- Configurable Popularity Weights -->
+<div class="sv-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Download Weight</label><input type="number" step="0.5" name="w_dl" value="{{ w_dl }}" class="form-control form-control-sm"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Open Weight</label><input type="number" step="0.5" name="w_open" value="{{ w_open }}" class="form-control form-control-sm"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Share Weight</label><input type="number" step="0.5" name="w_share" value="{{ w_share }}" class="form-control form-control-sm"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Decay Half-Life (d)</label><input type="number" step="1" name="decay_days" value="{{ decay_days }}" class="form-control form-control-sm"></div>
+    <div class="col-md-2"><button class="btn btn-sm btn-primary w-100" type="submit">Recalculate Scores</button></div>
+  </form>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-1">Recommended For You</h6>
+      <div class="small text-muted mb-3">Recommended using activity and tag similarity (no external AI)</div>
+      <div class="list-group list-group-flush small">
+        {% for item in recommendations %}
+        <a href="/files/{{ item.file.id }}/" class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center">
+          <div>
+            <div class="fw-semibold">{{ item.file.original_name }}</div>
+            <div class="text-muted">{{ item.reason }}</div>
+          </div>
+          <span class="badge bg-primary">Score {{ item.score }}</span>
+        </a>
+        {% empty %}
+        <div class="text-muted">Open or download a few files to build your HashMap activity profile.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Trending (Last 7 Days Growth)</h6>
+      <div class="list-group list-group-flush small">
+        {% for t in trending %}
+        <a href="/files/{{ t.file.id }}/" class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center">
+          <div>
+            <div class="fw-semibold">{{ t.file.original_name }}</div>
+            <div class="text-muted">{{ t.recent_hits }} events (last 7d) vs {{ t.previous_hits }} prior</div>
+          </div>
+          <span class="badge {% if t.growth >= 0 %}bg-success{% else %}bg-secondary{% endif %}">{% if t.growth >= 0 %}+{% endif %}{{ t.growth }}</span>
+        </a>
+        {% empty %}
+        <div class="text-muted">No recent 7-day trend data yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Top-K Most Popular (Min-Heap + Merge Sort)</h6>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>File</th><th>DL</th><th>Opens</th><th>Shares</th><th>Score</th></tr></thead>
+          <tbody>
+            {% for row in full_ranking %}
+            <tr>
+              <td><a href="/files/{{ row.file.id }}/" class="fw-semibold text-decoration-none">{{ row.file.original_name }}</a></td>
+              <td class="small">{{ row.file.download_count }}</td>
+              <td class="small">{{ row.file.open_count }}</td>
+              <td class="small">{{ row.shares }}</td>
+              <td><span class="badge bg-info text-dark">{{ row.score }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="sv-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Least Accessed Files</h6>
+      <div class="list-group list-group-flush small">
+        {% for row in least_accessed %}
+        <a href="/files/{{ row.file.id }}/" class="list-group-item list-group-item-action px-0 d-flex justify-content-between">
+          <span>{{ row.file.original_name }}</span>
+          <span class="text-muted">Score: {{ row.score }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

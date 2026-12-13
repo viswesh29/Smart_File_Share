@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Sign In{% endblock %}
+{% block auth_content %}
+<div class="row justify-content-center align-items-center" style="min-height: 82vh;">
+  <div class="col-md-5 col-lg-4">
+    <div class="sv-card p-4">
+      <div class="text-center mb-4">
+        <div class="sidebar-brand-icon mx-auto mb-2" style="width: 48px; height: 48px; font-size: 1.3rem;">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <h4 class="fw-bold mb-1">SmartVault</h4>
+        <div class="small text-muted">Smart File Sharing &amp; Access Management</div>
+      </div>
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Username</label>
+          {{ form.username }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Password</label>
+          {{ form.password }}
+        </div>
+        <button type="submit" class="btn btn-primary w-100 fw-semibold">
+          <i class="fa-solid fa-right-to-bracket me-1"></i> Sign In
+        </button>
+      </form>
+
+      <div class="text-center mt-3 small">
+        New employee? <a href="/auth/register/" class="fw-semibold">Create an account</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
